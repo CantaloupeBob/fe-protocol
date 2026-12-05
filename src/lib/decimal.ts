@@ -64,6 +64,14 @@ export const fmtUsd = (value: Dec | null | undefined, dp = 2): string =>
 export const fmtPct = (ratio: Dec | null | undefined, dp = 2): string =>
   ratio ? `${fmt(ratio.mul(100), dp)}%` : "-";
 
+/** A rate that is non-zero but too small to show at 2 dp reads "<0.01%" rather than a misleading "0%". */
+export function fmtApr(ratio: Dec | null | undefined): string {
+  if (!ratio) return "-";
+  const pct = ratio.mul(100);
+  if (pct.gt(0) && pct.lt("0.01")) return "<0.01%";
+  return fmtPct(ratio);
+}
+
 /** Formats for the API: plain decimal string, no exponent, at most 12 fractional digits. */
 export function toApiDecimal(value: Decimal.Value): string {
   return dec(value).toDecimalPlaces(12, Decimal.ROUND_DOWN).toFixed();

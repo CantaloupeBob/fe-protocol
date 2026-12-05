@@ -36,6 +36,13 @@ describe("checkBorrow", () => {
     expect(r.canSubmit).toBe(false);
   });
 
+  it("requires at least 10 USDC of margin, or none", () => {
+    const run = (margin: string) => checkBorrow({ depositCol: dec("0.1"), borrow: dec("1000"), margin: dec(margin) }, ctx({ coreActive: true }));
+    expect(run("9.99").canSubmit).toBe(false);
+    expect(run("10").canSubmit).toBe(true);
+    expect(run("0").canSubmit).toBe(true);
+  });
+
   it("sends margin straight to perp once Core is active, with no fee", () => {
     const r = checkBorrow({ depositCol: dec("0.1"), borrow: dec("1000"), margin: dec("500") }, ctx({ coreActive: true }));
     expect(r.core.fee.toFixed()).toBe("0");

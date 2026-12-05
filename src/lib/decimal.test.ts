@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { D, dec, fmt, fromUnits, parseAmountInput, toApiDecimal, toUnits } from "./decimal";
+import { D, dec, fmt, fmtApr, fromUnits, parseAmountInput, toApiDecimal, toUnits } from "./decimal";
 
 describe("decimal helpers", () => {
   it("converts on-chain units without floating point error", () => {
@@ -42,5 +42,11 @@ describe("decimal helpers", () => {
     expect(toApiDecimal(new D("0.000000000001"))).toBe("0.000000000001");
     expect(toApiDecimal("1.1234567890129")).toBe("1.123456789012");
     expect(toApiDecimal("100000000000000000000")).toBe("100000000000000000000");
+  });
+
+  it("formats tiny non-zero rates instead of showing 0%", () => {
+    expect(fmtApr(dec("0"))).toBe("0%");
+    expect(fmtApr(dec("0.00001"))).toBe("<0.01%");
+    expect(fmtApr(dec("0.05"))).toBe("5%");
   });
 });

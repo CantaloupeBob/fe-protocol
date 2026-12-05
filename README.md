@@ -76,7 +76,7 @@ The Funds panel always shows every place USDC can be, read live from chain and H
 - Core actions land asynchronously, so a move isn't "done" until the balance changes on the destination (`fundsMove` machine). Moves in
   progress are kept in a persisted local ledger and shown as **In transit**; a timeout is "delayed", never "failed".
 - The panel states the stage in words (`not activated`, `in spot, needs agent`, `in spot, awaiting automatic transfer`, `in perp`).
-- Accounts come from the API's index (`GET /v1/accounts`), with local memory and a chain-log scan as fallbacks.
+- Accounts are read on-chain from `AccountFactory.getAccounts(owner)` (Accounts can't change hands, so the list is authoritative).
 
 ## Architecture
 

@@ -1,5 +1,5 @@
 import type { Address } from "viem";
-import { creditorAbi, erc20Abi } from "@/abi";
+import { creditorAbi, erc20Abi, oracleAbi } from "@/abi";
 import { publicClient } from "./client";
 import type { ProtocolAddresses } from "./protocol";
 
@@ -92,4 +92,20 @@ export async function readLender(addrs: ProtocolAddresses, user: Address): Promi
       ? 0n
       : await publicClient.readContract({ ...pool, functionName: "convertToAssets", args: [shares] });
   return { shares, assets, maxWithdraw, maxDeposit, usdcBalance, usdcAllowance };
+}
+
+/** Oracle USD prices (1e18-scaled, per whole token). null when the oracle can't price the token. */
+export interface PricesRaw {
+  usdc: bigint | null;
+  btc: bigint | null;
+}
+
+export async function readPrices(addrs: ProtocolAddresses): Promise<PricesRaw> {
+  const price = (token: Address) =>
+    publicClient
+      .readContract({ address: addrs.oracle, abi: oracleAbi, functionName: "getPriceAndUnit", args: [token] })
+      .then((r) => r[0])
+      .catch(() => null);
+  const [usdc, btc] = await Promise.all([price(addrs.usdc), price(addrs.mockBtc)]);
+  return { usdc, btc };
 }

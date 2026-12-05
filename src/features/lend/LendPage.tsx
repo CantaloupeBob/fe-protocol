@@ -1,27 +1,28 @@
 import { useState } from "react";
 import { useAccount } from "wagmi";
 import { erc20Abi } from "@/abi";
-import { Button, Card, List, Notice, Stat, AmountInput } from "@/components/ui";
+import { Button, Card, List, Notice, Stat, AmountInput, tokenValue } from "@/components/ui";
 import { TxFlowRunner } from "@/components/TxFlowView";
 import { planDeposit, planWithdraw } from "@/domain/lend";
 import { validateDeposit, validateWithdraw } from "@/domain/market";
-import { fmt, fmtPct, fmtUsd, parseAmountInput } from "@/lib/decimal";
-import { useLender, useMarket, useProtocol, useRefreshAll } from "@/queries";
+import { fmtApr, fmtPct, fmtUsd, parseAmountInput } from "@/lib/decimal";
+import { userMessage } from "@/lib/errors";
+import { useLender, useMarket, usePrices, useProtocol, useRefreshAll } from "@/queries";
 import { publicClient } from "@/services/chain/client";
 import type { TxStep } from "@/services/chain/tx";
 
 export function MarketStats() {
   const { data: m, isLoading, error } = useMarket();
   if (isLoading) return <Card title="Pool">Loading…</Card>;
-  if (error || !m) return <Card title="Pool"><Notice kind="error">Couldn't load the pool: {String(error)}</Notice></Card>;
+  if (error || !m) return <Card title="Pool"><Notice kind="error">Couldn't load the pool: {error ? userMessage(error) : "try again shortly."}</Notice></Card>;
   return (
     <Card title="USDC lending pool">
       <Stat label="Total supplied" value={fmtUsd(m.totalSupplied)} />
       <Stat label="Total borrowed" value={fmtUsd(m.totalBorrowed)} />
       <Stat label="Available to withdraw / borrow" value={fmtUsd(m.available)} />
       <Stat label="Utilization" value={fmtPct(m.utilization)} />
-      <Stat label="Supply APR" value={fmtPct(m.supplyApr)} hint="what lenders earn" />
-      <Stat label="Borrow APR" value={fmtPct(m.borrowApr)} />
+      <Stat label="Supply APR" value={fmtApr(m.supplyApr)} hint="what lenders earn" />
+      <Stat label="Borrow APR" value={fmtApr(m.borrowApr)} />
       <Stat label="Max LTV" value={fmtPct(m.ltv, 0)} />
       <Stat label="Liquidation threshold" value={fmtPct(m.liquidationThreshold, 0)} />
       <Stat label="Deposit cap" value={m.depositCap ? fmtUsd(m.depositCap) : "None"} />
@@ -36,6 +37,7 @@ export function LenderPanel() {
   const { data: lender } = useLender(address);
   const protocol = useProtocol().data;
   const refresh = useRefreshAll();
+  const { usdc: usdcPrice } = usePrices();
 
   const [mode, setMode] = useState<Mode>("deposit");
   const [text, setText] = useState("");
@@ -71,7 +73,7 @@ export function LenderPanel() {
   return (
     <Card title="Your position">
       <Stat label="Supplied" value={fmtUsd(lender.supplied, 6)} />
-      <Stat label="Wallet USDC" value={fmt(lender.walletUsdc, 6)} />
+      <Stat label="Wallet USDC" value={tokenValue(lender.walletUsdc, "USDC", usdcPrice)} />
       <Stat label="Withdrawable now" value={fmtUsd(lender.withdrawable, 6)} hint="limited by idle cash in the pool" />
 
       <div className="flex gap-2 my-2">
@@ -85,6 +87,8 @@ export function LenderPanel() {
         value={text}
         onChange={setText}
         max={mode === "deposit" ? lender.walletUsdc : lender.withdrawable}
+        balance={lender.walletUsdc}
+        price={usdcPrice}
         disabled={!!run}
       />
       {error && <List kind="error" items={[error]} />}

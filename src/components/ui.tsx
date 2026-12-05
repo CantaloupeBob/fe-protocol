@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Address } from "viem";
 import type { Dec } from "@/lib/decimal";
-import { parseAmountInput } from "@/lib/decimal";
+import { fmt, fmtUsd, parseAmountInput } from "@/lib/decimal";
 
 /** Deliberately unstyled building blocks. Styling comes later. */
 
@@ -52,6 +52,9 @@ export function AmountInput({
   max,
   unit,
   disabled,
+  balance,
+  price,
+  dp = 6,
 }: {
   label: string;
   value: string;
@@ -60,11 +63,24 @@ export function AmountInput({
   max?: Dec;
   unit: string;
   disabled?: boolean;
+  /** The connected wallet's balance of this token, shown above the field. */
+  balance?: Dec;
+  /** USD per whole token. Adds the USD value of the balance and of what's typed. */
+  price?: Dec | null;
+  /** Decimal places for the balance. */
+  dp?: number;
 }) {
-  const invalid = value !== "" && parseAmountInput(value) === null;
+  const parsed = parseAmountInput(value);
+  const invalid = value !== "" && parsed === null;
   return (
     <label className="block mb-2">
       <span className="block text-sm">{label}</span>
+      {balance && (
+        <span className="block text-sm opacity-70">
+          Wallet balance: {fmt(balance, dp)} {unit}
+          {price ? ` (${fmtUsd(balance.mul(price))})` : ""}
+        </span>
+      )}
       <input
         className="border px-2 py-1"
         inputMode="decimal"
@@ -80,6 +96,7 @@ export function AmountInput({
           Max
         </Button>
       )}
+      {parsed && price && parsed.gt(0) && <span className="ml-2 text-sm opacity-70">≈ {fmtUsd(parsed.mul(price))}</span>}
       {invalid && <Notice kind="error">Not a valid number</Notice>}
     </label>
   );
@@ -95,4 +112,9 @@ export function List({ items, kind }: { items: string[]; kind: "warn" | "error" 
       ))}
     </>
   );
+}
+
+/** "12.5 USDC ($12.50)": a token amount with its USD value when a price is known. */
+export function tokenValue(amount: Dec, symbol: string, price: Dec | null | undefined, dp = 6): string {
+  return `${fmt(amount, dp)} ${symbol}${price ? ` (${fmtUsd(amount.mul(price))})` : ""}`;
 }

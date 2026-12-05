@@ -13,6 +13,8 @@ export const BPS = 10_000;
  * It is taken out of that first bridged amount, so the first deposit must exceed it.
  */
 export const CORE_ACTIVATION_FEE_USDC = "1";
+/** Smallest non-zero part of a loan that can be sent to Hyperliquid as margin (enforced by `Account.borrow`). */
+export const MIN_MARGIN_USDC = "10";
 /** Hyperliquid rejects orders below this notional. */
 export const HL_MIN_ORDER_NOTIONAL_USDC = "10";
 /** be-protocol requires free margin of notional / leverage plus this buffer before it fires a trigger. */
@@ -24,8 +26,8 @@ export const AGENT_VALID_DAYS = 90;
 export const CORE_USER_EXISTS_PRECOMPILE: Address = "0x0000000000000000000000000000000000000810";
 
 export const POLL = {
-  market: 15_000,
-  account: 10_000,
+  market: 30_000,
+  account: 15_000,
   hlState: 5_000,
   triggers: 5_000,
   agent: 5_000,
@@ -63,8 +65,3 @@ export const TRIGGER_LIMITS = {
   moveWindowMs: { min: 100, max: 3_600_000 },
 } as const;
 export const API_DECIMAL_PATTERN = /^\d{1,20}(\.\d{1,12})?$/;
-
-/** Block range per eth_getLogs request. The public HyperEVM RPC caps the range. */
-export const LOG_SCAN_CHUNK = 1_000n;
-/** How far back to scan for CreateAccount events when VITE_FACTORY_FROM_BLOCK is unset. */
-export const LOG_SCAN_DEFAULT_LOOKBACK = 50_000n;

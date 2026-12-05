@@ -47,7 +47,9 @@ export function toMarketView(raw: MarketRaw): MarketView {
   };
 }
 
-export const supplyApr = (borrowApr: Dec, utilization: Dec): Dec => borrowApr.mul(utilization);
+/** Utilization is clamped to 0..1: it can momentarily read slightly above 1 from rounding, which would overstate yield. */
+export const supplyApr = (borrowApr: Dec, utilization: Dec): Dec =>
+  borrowApr.mul(utilization.lt(0) ? ZERO : utilization.gt(1) ? new D(1) : utilization);
 
 export interface LenderView {
   /** USDC the lender's pool shares are worth. */

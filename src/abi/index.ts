@@ -10,6 +10,7 @@ export const errorsAbi = parseAbi([
   "error Account__NotCreditor()",
   "error Account__LoanMismatch()",
   "error Account__ZeroAmount()",
+  "error Account__MarginTooLow()",
   "error Account__InsufficientCoreBalance()",
   "error Account__InLiquidation()",
   "error Creditor__ZA()",
@@ -61,6 +62,7 @@ export const accountFactoryAbi = [
   ...parseAbi([
     "function createAccount() returns (address)",
     "function accountToUser(address account) view returns (address)",
+    "function getAccounts(address user) view returns (address[])",
     "event CreateAccount(address indexed accountOwner, address indexed account)",
   ]),
   ...errorsAbi,

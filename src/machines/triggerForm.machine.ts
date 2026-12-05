@@ -99,6 +99,7 @@ export const triggerFormMachine = setup({
         id: "createTrigger",
         src: "createTrigger",
         input: ({ context }) => ({
+          label: "Create trigger",
           spec: {
             method: "POST" as const,
             path: "/v1/triggers",

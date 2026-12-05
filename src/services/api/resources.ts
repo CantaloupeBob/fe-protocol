@@ -102,23 +102,6 @@ export interface FaucetResponse {
   nextEligibleAt?: string;
 }
 
-export interface AccountDto {
-  address: Address;
-  ownerAddress: Address;
-  createdAt: string | null;
-  /** false when the API couldn't reach HyperEVM to re-check ownership. */
-  verified: boolean;
-}
-
-/** The owner's Accounts from the API, which reads the Ponder index (idx-protocol). */
-export async function listAccountsApi(ownerAddress: Address, signal?: AbortSignal): Promise<AccountDto[]> {
-  const { accounts } = await apiRequest<{ accounts: AccountDto[] }>("GET", "/v1/accounts", {
-    query: { ownerAddress },
-    signal,
-  });
-  return accounts;
-}
-
 export type CommandStatus = "pending" | "running" | "done" | "failed";
 
 /** What a user can ask the Account's agent to do right now. `accountAddress` is added by `commandSpec`. */

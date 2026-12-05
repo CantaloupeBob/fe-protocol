@@ -1,4 +1,12 @@
-import { BaseError, ContractFunctionRevertedError, UserRejectedRequestError } from "viem";
+import {
+  BaseError,
+  ContractFunctionRevertedError,
+  HttpRequestError,
+  InsufficientFundsError,
+  TimeoutError,
+  UserRejectedRequestError,
+  WaitForTransactionReceiptTimeoutError,
+} from "viem";
 
 /** Error body shape of api-protocol: `{ error: { code, message, details? } }`. */
 export type ApiErrorCode =
@@ -53,6 +61,7 @@ const REVERT_MESSAGES: Record<string, string> = {
   Account__InsufficientCoreBalance: "Not enough free balance on Hyperliquid Core for that amount.",
   Account__InLiquidation: "The account is being liquidated.",
   Account__ZeroAmount: "Amount must be greater than zero.",
+  Account__MarginTooLow: "The amount sent to Hyperliquid must be at least 10 USDC.",
   Creditor__InsufficientColValue: "That would exceed the maximum loan-to-value.",
   Creditor__AvailableAssetsExceeded: "The pool doesn't have that much idle USDC to lend right now.",
   Creditor__BorrowCapExceeded: "The pool's borrow cap would be exceeded.",
@@ -67,6 +76,19 @@ const REVERT_MESSAGES: Record<string, string> = {
   OwnableUnauthorizedAccount: "Only the account owner can do that.",
   CoreWriterLib__EvmAmountTooSmall: "Amount is too small to bridge.",
 };
+
+const GENERIC_MESSAGE = "Something went wrong. Please try again.";
+
+/** Our own plain-English errors, thrown by the flows. Anything else is replaced by the generic message. */
+const SAFE_ERRORS: ReadonlySet<string> = new Set([
+  "Connect your wallet first",
+  "The transaction reverted on-chain",
+  "Hyperliquid hasn't confirmed the approval yet",
+  "The transaction didn't create an Account",
+  "The backend hasn't finished this yet",
+  "Funds haven't shown up yet",
+  "Amount cannot be negative",
+]);
 
 export function isUserRejection(e: unknown): boolean {
   if (e instanceof BaseError) {
@@ -100,19 +122,25 @@ export function toFlowError(e: unknown): FlowError {
       | null;
     if (revert) {
       const name = revert.data?.errorName;
-      const reason = revert.reason;
       return {
         kind: "reverted",
         code: name,
-        message:
-          (name && REVERT_MESSAGES[name]) ||
-          (name ? `Transaction would revert: ${name}` : reason ? `Transaction would revert: ${reason}` : "Transaction would revert."),
+        message: (name && REVERT_MESSAGES[name]) || "The transaction would fail. Check the amounts and try again.",
       };
     }
-    return { kind: "unknown", message: e.shortMessage };
+    if (e.walk((x) => x instanceof InsufficientFundsError)) {
+      return { kind: "unknown", message: "Not enough HYPE in your wallet to pay for gas." };
+    }
+    if (e.walk((x) => x instanceof HttpRequestError || x instanceof TimeoutError || x instanceof WaitForTransactionReceiptTimeoutError)) {
+      return { kind: "network", message: "Couldn't reach the network. Check your connection and try again." };
+    }
+    return { kind: "unknown", message: GENERIC_MESSAGE };
   }
-  if (e instanceof Error) return { kind: "unknown", message: e.message };
-  return { kind: "unknown", message: String(e) };
+  if (e instanceof Error && SAFE_ERRORS.has(e.message)) return { kind: "unknown", message: e.message };
+  return { kind: "unknown", message: GENERIC_MESSAGE };
 }
+
+/** Message for an error shown outside a flow (e.g. a failed read): never exposes the raw error. */
+export const userMessage = (e: unknown): string => toFlowError(e).message;
 
 export const invalidInput = (message: string): FlowError => ({ kind: "invalid_input", message });

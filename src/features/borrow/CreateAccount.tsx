@@ -1,12 +1,10 @@
 import { useActorRef, useSelector } from "@xstate/react";
-import { useState } from "react";
 import { useAccount } from "wagmi";
 import { TxFlowView } from "@/components/TxFlowView";
 import { Button, Card, Notice, shortAddress } from "@/components/ui";
 import { createAccountMachine } from "@/machines/createAccount.machine";
 import type { TxFlowActor } from "@/machines/txFlow.machine";
 import { useOwnerAccounts, useProtocol } from "@/queries";
-import { readAccountOwner } from "@/services/chain/accounts";
 import { useSessionStore } from "@/store/session";
 import { useQueryClient } from "@tanstack/react-query";
 import { qk } from "@/queries/keys";
@@ -60,42 +58,6 @@ function CreateAccountFlow({
   );
 }
 
-/** Add an Account the log scan missed (e.g. created before the scanned block range) by its address. */
-export function AddAccountForm({ owner }: { owner: `0x${string}` }) {
-  const protocol = useProtocol().data;
-  const select = useSessionStore((s) => s.selectAccount);
-  const remember = useSessionStore((s) => s.rememberAccounts);
-  const qc = useQueryClient();
-  const [text, setText] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
-
-  const add = async () => {
-    setMessage(null);
-    if (!protocol) return;
-    if (!/^0x[0-9a-fA-F]{40}$/.test(text)) return setMessage("Not an address");
-    try {
-      const accountOwner = await readAccountOwner(protocol.factory, text as `0x${string}`);
-      if (!accountOwner) return setMessage("That isn't an Account created by the protocol");
-      if (accountOwner.toLowerCase() !== owner.toLowerCase()) return setMessage("That Account belongs to someone else");
-      remember(owner, [accountOwner]);
-      select(owner, accountOwner);
-      setText("");
-      await qc.invalidateQueries({ queryKey: qk.ownerAccounts(owner) });
-    } catch (e) {
-      setMessage(e instanceof Error ? e.message : String(e));
-    }
-  };
-
-  return (
-    <details className="mt-1 text-sm">
-      <summary>Already have an Account? Add it by address</summary>
-      <input className="border px-1" value={text} onChange={(e) => setText(e.target.value.trim())} placeholder="0x…" />{" "}
-      <Button onClick={() => void add()}>Add</Button>
-      {message && <Notice kind="error">{message}</Notice>}
-    </details>
-  );
-}
-
 /** Pick between the wallet's Accounts. */
 export function AccountPicker({ owner, selected }: { owner: `0x${string}`; selected: `0x${string}` }) {
   const { data: accounts } = useOwnerAccounts(owner);
@@ -113,7 +75,6 @@ export function AccountPicker({ owner, selected }: { owner: `0x${string}`; selec
           ))}
         </select>
       </label>
-      <AddAccountForm owner={owner} />
     </div>
   );
 }

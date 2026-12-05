@@ -1,5 +1,6 @@
 import { assign, fromPromise, setup, type ActorRefFrom, type SnapshotFrom } from "xstate";
 import { isUserRejection, toFlowError, type FlowError } from "@/lib/errors";
+import { newToastId, toast } from "@/store/toast";
 import {
   fetchNonce,
   sendSigned,
@@ -20,6 +21,12 @@ import { connectedAddress } from "@/services/chain/tx";
 
 export interface SignedRequestInput {
   spec: SignedRequestSpec;
+  /** Toast title, e.g. "Create trigger". */
+  label?: string;
+  /** Continue a toast owned by a parent flow, which then also announces the final success. */
+  toastId?: string;
+  /** Parent flows that have more to do after the request succeeds announce success themselves. */
+  announceSuccess?: boolean;
 }
 
 export type SignedRequestOutput =
@@ -28,6 +35,9 @@ export type SignedRequestOutput =
 
 export interface SignedRequestContext {
   spec: SignedRequestSpec;
+  label: string;
+  toastId: string;
+  announceSuccess: boolean;
   nonce?: string;
   headers?: SignedHeaders;
   error?: FlowError;
@@ -64,18 +74,31 @@ export const signedRequestMachine = setup({
       error: ({ event }) => toFlowError((event as unknown as { error: unknown }).error),
     }),
     clearError: assign({ error: () => undefined }),
+    toastPending: ({ context }, params: { message: string }) =>
+      toast.pending(context.toastId, { title: context.label, message: params.message }),
+    toastFailure: ({ context }) =>
+      toast.error(context.toastId, { title: `${context.label} failed`, message: context.error?.message }),
+    toastSuccess: ({ context }) => {
+      if (context.announceSuccess) toast.success(context.toastId, { title: `${context.label} succeeded` });
+    },
+    toastDismiss: ({ context }) => toast.dismiss(context.toastId),
   },
   guards: {
     userRejected: ({ event }) => isUserRejection((event as unknown as { error: unknown }).error),
   },
 }).createMachine({
   id: "signedRequest",
-  context: ({ input }) => ({ spec: input.spec }),
+  context: ({ input }) => ({
+    spec: input.spec,
+    label: input.label ?? "Request",
+    toastId: input.toastId ?? newToastId(),
+    announceSuccess: input.announceSuccess ?? true,
+  }),
   initial: "fetchingNonce",
   output: ({ context }) => context.outcome!,
   states: {
     fetchingNonce: {
-      entry: "clearError",
+      entry: ["clearError", { type: "toastPending", params: { message: "Preparing…" } }],
       invoke: {
         src: "fetchNonce",
         onDone: { target: "awaitingSignature", actions: assign({ nonce: ({ event }) => event.output }) },
@@ -83,6 +106,7 @@ export const signedRequestMachine = setup({
       },
     },
     awaitingSignature: {
+      entry: { type: "toastPending", params: { message: "Sign the request in your wallet (no gas)" } },
       invoke: {
         src: "sign",
         input: ({ context }) => ({ spec: context.spec, nonce: context.nonce! }),
@@ -94,6 +118,7 @@ export const signedRequestMachine = setup({
       },
     },
     sending: {
+      entry: { type: "toastPending", params: { message: "Sending…" } },
       invoke: {
         src: "send",
         input: ({ context }) => ({ spec: context.spec, headers: context.headers! }),
@@ -104,12 +129,12 @@ export const signedRequestMachine = setup({
         onError: { target: "failed", actions: "recordError" },
       },
     },
-    rejected: { on: { RETRY: "fetchingNonce", CANCEL: "cancelled" } },
-    failed: { on: { RETRY: "fetchingNonce", CANCEL: "cancelled" } },
-    success: { type: "final" },
+    rejected: { entry: "toastFailure", on: { RETRY: "fetchingNonce", CANCEL: "cancelled" } },
+    failed: { entry: "toastFailure", on: { RETRY: "fetchingNonce", CANCEL: "cancelled" } },
+    success: { type: "final", entry: "toastSuccess" },
     cancelled: {
       type: "final",
-      entry: assign({ outcome: () => ({ status: "cancelled" }) as SignedRequestOutput }),
+      entry: [assign({ outcome: () => ({ status: "cancelled" }) as SignedRequestOutput }), "toastDismiss"],
     },
   },
 });

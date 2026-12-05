@@ -116,7 +116,7 @@ describe("txFlowMachine", () => {
       },
     });
     await inState(actor, "failed");
-    expect(actor.getSnapshot().context.error?.message).toBe("rpc down");
+    expect(actor.getSnapshot().context.error?.message).toBe("Something went wrong. Please try again.");
   });
 
   it("can be started later with START", async () => {

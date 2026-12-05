@@ -295,6 +295,7 @@ function CancelRun({
   const qc = useQueryClient();
   const actor = useActorRef(signedRequestMachine, {
     input: {
+      label: "Cancel trigger",
       spec: {
         method: "DELETE" as const,
         path: `/v1/triggers/${trigger.id}`,

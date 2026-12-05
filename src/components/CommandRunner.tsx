@@ -25,7 +25,7 @@ export function CommandRunner({
   onSettled?: () => void;
   onClose: () => void;
 }) {
-  const actor = useActorRef(commandMachine, { input: { account, request } });
+  const actor = useActorRef(commandMachine, { input: { account, request, label } });
   return <CommandView actor={actor} label={label} onSettled={onSettled} onClose={onClose} />;
 }
 

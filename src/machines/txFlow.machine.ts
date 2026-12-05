@@ -2,6 +2,7 @@ import type { Hex } from "viem";
 import { assign, fromPromise, setup, type ActorRefFrom, type SnapshotFrom } from "xstate";
 import { isUserRejection, toFlowError, type FlowError } from "@/lib/errors";
 import { evmChain } from "@/config/network";
+import { newToastId, toast, type ToastStep } from "@/store/toast";
 import {
   ensureChain,
   sendCall,
@@ -26,8 +27,19 @@ import {
  *   with the same hash on retry, instead of sending a second transaction.
  */
 
+/** Per-step status for the toast: earlier steps succeeded, the current one is pending or failed, later ones wait. */
+function stepList(context: TxFlowContext, current: "pending" | "failed"): ToastStep[] | undefined {
+  if (context.steps.length < 2) return undefined;
+  return context.steps.map((st, i) => ({
+    label: st.label,
+    state: i < context.index ? "success" : i === context.index ? current : "waiting",
+  }));
+}
+
 export interface TxFlowInput {
   label?: string;
+  /** Reuse a toast owned by a parent flow instead of opening a new one. */
+  toastId?: string;
   plan?: () => Promise<TxStep[]>;
 }
 
@@ -37,6 +49,7 @@ export type TxFlowOutput =
 
 export interface TxFlowContext {
   label: string;
+  toastId: string;
   plan?: () => Promise<TxStep[]>;
   steps: TxStep[];
   index: number;
@@ -83,6 +96,26 @@ export const txFlowMachine = setup({
       resume: params.resume,
     })),
     clearError: assign({ error: () => undefined }),
+    toastPending: ({ context }, params: { message: string }) => {
+      const multi = context.steps.length > 1;
+      toast.pending(context.toastId, {
+        title: context.label || "Transaction",
+        message: multi ? `Step ${context.index + 1} of ${context.steps.length}: ${params.message}` : params.message,
+        steps: stepList(context, "pending"),
+      });
+    },
+    toastFailure: ({ context }) =>
+      toast.error(context.toastId, {
+        title: `${context.label || "Transaction"} failed`,
+        message: context.error?.message,
+        steps: stepList(context, "failed"),
+      }),
+    toastSuccess: ({ context }) =>
+      toast.success(context.toastId, {
+        title: `${context.label || "Transaction"} succeeded`,
+        steps: context.steps.length > 1 ? context.steps.map((st) => ({ label: st.label, state: "success" as const })) : undefined,
+      }),
+    toastDismiss: ({ context }) => toast.dismiss(context.toastId),
     recordHash: assign({ pendingHash: ({ event }) => (event as unknown as { output: Hex }).output }),
     finishStep: assign({
       hashes: ({ context }) => (context.pendingHash ? [...context.hashes, context.pendingHash] : context.hashes),
@@ -100,6 +133,7 @@ export const txFlowMachine = setup({
   id: "txFlow",
   context: ({ input }) => ({
     label: input.label ?? "",
+    toastId: input.toastId ?? newToastId(),
     plan: input.plan,
     steps: [],
     index: 0,
@@ -121,7 +155,7 @@ export const txFlowMachine = setup({
       },
     },
     planning: {
-      entry: "clearError",
+      entry: ["clearError", { type: "toastPending", params: { message: "Preparing…" } }],
       invoke: {
         src: "plan",
         input: ({ context }) => context.plan!,
@@ -144,7 +178,7 @@ export const txFlowMachine = setup({
       initial: "switchingChain",
       states: {
         switchingChain: {
-          entry: "clearError",
+          entry: ["clearError", { type: "toastPending", params: { message: "Checking network…" } }],
           invoke: {
             src: "ensureChain",
             onDone: "simulating",
@@ -163,6 +197,7 @@ export const txFlowMachine = setup({
           },
         },
         awaitingSignature: {
+          entry: { type: "toastPending", params: { message: "Confirm in your wallet" } },
           invoke: {
             src: "send",
             input: ({ context }) => context.steps[context.index]!.call,
@@ -174,6 +209,7 @@ export const txFlowMachine = setup({
           },
         },
         confirming: {
+          entry: { type: "toastPending", params: { message: "Waiting for confirmation…" } },
           invoke: {
             src: "confirm",
             input: ({ context }) => context.pendingHash!,
@@ -190,12 +226,14 @@ export const txFlowMachine = setup({
       },
     },
     rejected: {
+      entry: "toastFailure",
       on: {
         RETRY: { target: "running.switchingChain" },
         CANCEL: "cancelled",
       },
     },
     failed: {
+      entry: "toastFailure",
       on: {
         RETRY: [
           { guard: "resumeAtConfirm", target: "running.confirming" },
@@ -206,11 +244,17 @@ export const txFlowMachine = setup({
     },
     success: {
       type: "final",
-      entry: assign({ outcome: ({ context }) => ({ status: "success", hashes: context.hashes }) as TxFlowOutput }),
+      entry: [
+        assign({ outcome: ({ context }) => ({ status: "success", hashes: context.hashes }) as TxFlowOutput }),
+        "toastSuccess",
+      ],
     },
     cancelled: {
       type: "final",
-      entry: assign({ outcome: ({ context }) => ({ status: "cancelled", hashes: context.hashes }) as TxFlowOutput }),
+      entry: [
+        assign({ outcome: ({ context }) => ({ status: "cancelled", hashes: context.hashes }) as TxFlowOutput }),
+        "toastDismiss",
+      ],
     },
   },
 });

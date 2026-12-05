@@ -124,7 +124,7 @@ export const agentMachine = setup({
       invoke: {
         id: "createAgent",
         src: "createAgent",
-        input: ({ context }) => ({ spec: createAgentSpec(context.account) }),
+        input: ({ context }) => ({ label: "Create agent", spec: createAgentSpec(context.account) }),
         onDone: [
           {
             guard: ({ event }) => event.output.status === "success",

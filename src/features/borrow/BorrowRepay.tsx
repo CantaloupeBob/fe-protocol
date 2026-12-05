@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Address } from "viem";
 import { creditorAbi, erc20Abi } from "@/abi";
 import { TxFlowRunner } from "@/components/TxFlowView";
-import { AmountInput, Button, Card, List, Notice, Stat } from "@/components/ui";
+import { AmountInput, Button, Card, List, Notice, Stat, tokenValue } from "@/components/ui";
 import { BTC_DECIMALS, USDC_DECIMALS } from "@/config/constants";
 import {
   checkBorrow,
@@ -13,7 +13,7 @@ import {
   type RepayDraft,
 } from "@/domain/borrow";
 import { fmt, fmtPct, fmtUsd, fromUnits, parseAmountInput, ZERO } from "@/lib/decimal";
-import { useRefreshAll, useWallet, type AccountBundle } from "@/queries";
+import { usePrices, useRefreshAll, useWallet, type AccountBundle } from "@/queries";
 import { publicClient } from "@/services/chain/client";
 import type { TxStep } from "@/services/chain/tx";
 
@@ -41,6 +41,7 @@ export function BorrowRepayPanel(props: Props) {
 
 function BorrowForm({ user, account, bundle }: Props) {
   const wallet = useWallet(user, account).data;
+  const prices = usePrices();
   const refresh = useRefreshAll();
   const [col, setCol] = useState("");
   const [borrow, setBorrow] = useState("");
@@ -78,14 +79,25 @@ function BorrowForm({ user, account, bundle }: Props) {
 
   return (
     <div>
-      <Stat label="Wallet mBTC" value={fmt(walletBtc, 8)} hint="get more from the Faucet tab" />
-      <AmountInput label="Collateral to deposit" unit="mBTC" value={col} onChange={setCol} max={walletBtc} disabled={!!run} />
+      <Stat label="Wallet mBTC" value={tokenValue(walletBtc, "mBTC", prices.btc, 8)} hint="get more from the Faucet tab" />
+      <AmountInput
+        label="Collateral to deposit"
+        unit="mBTC"
+        value={col}
+        onChange={setCol}
+        max={walletBtc}
+        balance={walletBtc}
+        price={prices.btc}
+        dp={8}
+        disabled={!!run}
+      />
       <AmountInput
         label="USDC to borrow"
         unit="USDC"
         value={borrow}
         onChange={setBorrow}
         max={check.maxBorrow}
+        price={prices.usdc}
         disabled={!!run}
       />
       <AmountInput
@@ -94,6 +106,7 @@ function BorrowForm({ user, account, bundle }: Props) {
         value={margin}
         onChange={setMargin}
         max={draft.borrow}
+        price={prices.usdc}
         disabled={!!run}
       />
 
@@ -149,6 +162,7 @@ function BorrowForm({ user, account, bundle }: Props) {
 
 function RepayForm({ user, account, bundle }: Props) {
   const wallet = useWallet(user, account).data;
+  const prices = usePrices();
   const refresh = useRefreshAll();
   const [repay, setRepay] = useState("");
   const [full, setFull] = useState(false);
@@ -194,8 +208,8 @@ function RepayForm({ user, account, bundle }: Props) {
 
   return (
     <div>
-      <Stat label="Debt" value={`${fmt(position.debt, 6)} USDC`} />
-      <Stat label="Wallet USDC" value={fmt(walletUsdc, 6)} hint="repayments are paid from your wallet" />
+      <Stat label="Debt" value={tokenValue(position.debt, "USDC", prices.usdc)} />
+      <Stat label="Wallet USDC" value={tokenValue(walletUsdc, "USDC", prices.usdc)} hint="repayments are paid from your wallet" />
       {walletUsdc.lt(position.debt) && position.debt.gt(0) && (
         <Notice kind="info">
           Your wallet holds less USDC than you owe. If the rest is on Hyperliquid, bring it back with the Funds panel
@@ -213,6 +227,8 @@ function RepayForm({ user, account, bundle }: Props) {
           value={repay}
           onChange={setRepay}
           max={position.debt.lt(walletUsdc) ? position.debt : walletUsdc}
+          balance={walletUsdc}
+          price={prices.usdc}
           disabled={!!run}
         />
       )}
@@ -222,6 +238,7 @@ function RepayForm({ user, account, bundle }: Props) {
         value={withdraw}
         onChange={setWithdraw}
         max={check.maxWithdraw}
+        price={prices.btc}
         disabled={!!run}
       />
 

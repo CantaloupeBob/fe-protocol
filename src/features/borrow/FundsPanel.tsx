@@ -2,6 +2,8 @@ import { useActorRef, useSelector } from "@xstate/react";
 import { useMemo, useState } from "react";
 import type { Address } from "viem";
 import { AmountInput, Button, Card, List, Notice } from "@/components/ui";
+import { fromUnits } from "@/lib/decimal";
+import { USDC_DECIMALS } from "@/config/constants";
 import { CommandRunner } from "@/components/CommandRunner";
 import { TxFlowView } from "@/components/TxFlowView";
 import { transferRequest, validateTransfer } from "@/domain/command";
@@ -15,7 +17,7 @@ import {
 import { fmt, parseAmountInput } from "@/lib/decimal";
 import { fundsMoveMachine } from "@/machines/fundsMove.machine";
 import type { TxFlowActor } from "@/machines/txFlow.machine";
-import { useRefreshAll, type AccountBundle } from "@/queries";
+import { usePrices, useRefreshAll, useWallet, type AccountBundle } from "@/queries";
 import { isInFlight, movesOf, useTransitStore } from "@/store/transit";
 import { MOVE_LABELS } from "@/domain/moves";
 
@@ -107,6 +109,7 @@ export function FundsPanel({
 function AgentTransfers({ account, funds }: { account: Address; funds: FundsSnapshot }) {
   const refresh = useRefreshAll();
   const enabled = funds.agent === "approved";
+  const { usdc: usdcPrice } = usePrices();
   const [direction, setDirection] = useState<"spot_to_perp" | "perp_to_spot">("spot_to_perp");
   const [text, setText] = useState("");
   const [started, setStarted] = useState<ReturnType<typeof transferRequest> | null>(null);
@@ -123,7 +126,7 @@ function AgentTransfers({ account, funds }: { account: Address; funds: FundsSnap
           <option value="spot_to_perp">Spot to perp (available {fmt(funds.coreSpot, 6)} USDC)</option>
           <option value="perp_to_spot">Perp to spot (free {fmt(funds.perpFree, 6)} USDC)</option>
         </select>
-        <AmountInput label="Amount" unit="USDC" value={text} onChange={setText} max={max} />
+        <AmountInput label="Amount" unit="USDC" value={text} onChange={setText} max={max} price={usdcPrice} />
         {error && <Notice kind="error">{error}</Notice>}
       </fieldset>
       {started ? (
@@ -157,6 +160,11 @@ function MoveForm({
   const [text, setText] = useState("");
   const [started, setStarted] = useState(false);
   const amount = parseAmountInput(text);
+  // The Account's owner is the connected wallet.
+  const walletRaw = useWallet(bundle.raw?.owner, account).data;
+  const { usdc: usdcPrice } = usePrices();
+  // Only these two moves pull USDC from the connected wallet.
+  const fromWallet = option.kind === "depositToSpot" || option.kind === "depositToPerp";
 
   const errors: string[] = [];
   if (text !== "" && (!amount || amount.lte(0))) errors.push("Enter an amount");
@@ -173,7 +181,16 @@ function MoveForm({
       {option.kind === "depositToSpot" && amount && amount.gt(1) && (
         <Notice kind="warn">{fmt(amount.minus(1), 6)} USDC will arrive after the 1 USDC activation fee.</Notice>
       )}
-      <AmountInput label="Amount" unit="USDC" value={text} onChange={setText} max={option.max} disabled={started} />
+      <AmountInput
+        label="Amount"
+        unit="USDC"
+        value={text}
+        onChange={setText}
+        max={option.max}
+        price={usdcPrice}
+        balance={fromWallet && walletRaw ? fromUnits(walletRaw.usdc, USDC_DECIMALS) : undefined}
+        disabled={started}
+      />
       <List kind="error" items={errors} />
       {started && amount ? (
         <MoveRun addrs={bundle.protocol} account={account} kind={option.kind} amount={amount.toFixed()} onClose={onDone} />

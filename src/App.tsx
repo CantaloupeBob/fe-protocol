@@ -2,6 +2,7 @@ import { LocationProvider, Redirect, Router } from "@gatsbyjs/reach-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { WagmiProvider } from "wagmi";
 import { Layout } from "@/components/Layout";
+import { Toaster } from "@/components/Toaster";
 import { Card, Notice } from "@/components/ui";
 import { missingEnv } from "@/config/env";
 import { wagmiConfig } from "@/config/wagmi";
@@ -47,6 +48,7 @@ export function App() {
               <FaucetPage path="/faucet" />
             </Router>
           </Layout>
+          <Toaster />
         </LocationProvider>
       </QueryClientProvider>
     </WagmiProvider>

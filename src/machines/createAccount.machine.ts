@@ -46,9 +46,7 @@ export const createAccountMachine = setup({
   actions: {
     remember: ({ context, event }) => {
       const account = (event as unknown as { output: Address }).output;
-      const store = useSessionStore.getState();
-      store.rememberAccounts(context.owner, [account]);
-      store.selectAccount(context.owner, account);
+      useSessionStore.getState().selectAccount(context.owner, account);
     },
   },
 }).createMachine({

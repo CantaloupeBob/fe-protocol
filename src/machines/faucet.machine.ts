@@ -4,6 +4,7 @@ import { SIGNED_ACTIONS } from "@/config/constants";
 import { toFlowError, type FlowError } from "@/lib/errors";
 import type { FaucetResponse } from "@/services/api/resources";
 import { waitForReceipt } from "@/services/chain/tx";
+import { newToastId, toast } from "@/store/toast";
 import { signedRequestMachine } from "./signedRequest.machine";
 
 /**
@@ -21,6 +22,7 @@ export interface FaucetInput {
 
 export interface FaucetContext {
   address: Address;
+  toastId: string;
   result?: FaucetResponse;
   error?: FlowError;
 }
@@ -37,9 +39,25 @@ export const faucetMachine = setup({
     drip: signedRequestMachine,
     confirm: fromPromise(async ({ input }: { input: Hex }) => waitForReceipt(input)),
   },
+  actions: {
+    toastConfirming: ({ context }) =>
+      toast.pending(context.toastId, {
+        title: "Request mBTC",
+        message: "Mint sent. Waiting for confirmation…",
+      }),
+    toastDripped: ({ context }) =>
+      toast.success(context.toastId, {
+        title: `Received ${context.result?.amount ?? ""} mBTC`.replace("  ", " "),
+      }),
+    toastUnconfirmed: ({ context }) =>
+      toast.error(context.toastId, {
+        title: "Couldn't confirm the mint",
+        message: "It was submitted; your balance will update when it lands.",
+      }),
+  },
 }).createMachine({
   id: "faucet",
-  context: ({ input }) => ({ address: input.address }),
+  context: ({ input }) => ({ address: input.address, toastId: newToastId() }),
   initial: "idle",
   states: {
     idle: { on: { DRIP: "requesting" } },
@@ -48,6 +66,9 @@ export const faucetMachine = setup({
         id: "drip",
         src: "drip",
         input: ({ context }) => ({
+          label: "Request mBTC",
+          toastId: context.toastId,
+          announceSuccess: false,
           spec: {
             method: "POST" as const,
             path: "/v1/faucet",
@@ -68,6 +89,7 @@ export const faucetMachine = setup({
       },
     },
     confirming: {
+      entry: "toastConfirming",
       invoke: {
         src: "confirm",
         input: ({ context }) => context.result!.txHash,
@@ -78,8 +100,8 @@ export const faucetMachine = setup({
         },
       },
     },
-    dripped: { on: { DRIP: "requesting", RESET: "idle" } },
-    unconfirmed: { on: { DRIP: "requesting", RESET: "idle" } },
+    dripped: { entry: "toastDripped", on: { DRIP: "requesting", RESET: "idle" } },
+    unconfirmed: { entry: "toastUnconfirmed", on: { DRIP: "requesting", RESET: "idle" } },
   },
 });
 

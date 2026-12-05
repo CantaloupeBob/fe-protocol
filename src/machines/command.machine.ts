@@ -2,6 +2,7 @@ import type { Address } from "viem";
 import { assign, fromPromise, setup, type ActorRefFrom, type SnapshotFrom } from "xstate";
 import type { CommandDto, CommandRequest } from "@/services/api/resources";
 import { commandSpec, waitForCommand } from "@/services/commandFlow";
+import { newToastId, toast } from "@/store/toast";
 import { signedRequestMachine } from "./signedRequest.machine";
 
 /**
@@ -17,10 +18,13 @@ import { signedRequestMachine } from "./signedRequest.machine";
 export interface CommandInput {
   account: Address;
   request: CommandRequest;
+  /** Toast title, e.g. "Spot to perp". */
+  label?: string;
 }
 
 export interface CommandContext extends CommandInput {
   command?: CommandDto;
+  toastId: string;
 }
 
 export type CommandEvent = { type: "RETRY" } | { type: "CLOSE" };
@@ -35,16 +39,36 @@ export const commandMachine = setup({
     submit: signedRequestMachine,
     poll: fromPromise(async ({ input, signal }: { input: string; signal: AbortSignal }) => waitForCommand(input, signal)),
   },
+  actions: {
+    toastPending: ({ context }, params: { message: string }) =>
+      toast.pending(context.toastId, { title: context.label ?? "Command", message: params.message }),
+    toastDone: ({ context }) =>
+      toast.success(context.toastId, {
+        title: `${context.label ?? "Command"} succeeded`,
+        message: context.command?.result?.summary as string | undefined,
+      }),
+    toastFailed: ({ context }) =>
+      toast.error(context.toastId, {
+        title: `${context.label ?? "Command"} failed`,
+        message: context.command?.error ?? "The command couldn't be completed.",
+      }),
+    toastDismiss: ({ context }) => toast.dismiss(context.toastId),
+  },
 }).createMachine({
   id: "command",
-  context: ({ input }) => input,
+  context: ({ input }) => ({ ...input, toastId: newToastId() }),
   initial: "submitting",
   states: {
     submitting: {
       invoke: {
         id: "submit",
         src: "submit",
-        input: ({ context }) => ({ spec: commandSpec(context.account, context.request) }),
+        input: ({ context }) => ({
+          spec: commandSpec(context.account, context.request),
+          label: context.label ?? "Command",
+          toastId: context.toastId,
+          announceSuccess: false,
+        }),
         onDone: [
           {
             guard: ({ event }) => event.output.status === "success",
@@ -59,6 +83,7 @@ export const commandMachine = setup({
       },
     },
     waiting: {
+      entry: { type: "toastPending", params: { message: "Sent to your agent. Waiting for Hyperliquid…" } },
       invoke: {
         src: "poll",
         input: ({ context }) => context.command!.id,
@@ -69,9 +94,11 @@ export const commandMachine = setup({
         onError: "delayed",
       },
     },
-    delayed: { on: { RETRY: "waiting", CLOSE: "closed" } },
-    done: { type: "final" },
-    failed: { type: "final" },
+    delayed: {
+      entry: { type: "toastPending", params: { message: "Still waiting for the backend. It may yet run." } },
+      on: { RETRY: "waiting", CLOSE: "closed" } },
+    done: { type: "final", entry: "toastDone" },
+    failed: { type: "final", entry: "toastFailed" },
     cancelled: { type: "final" },
     closed: { type: "final" },
   },

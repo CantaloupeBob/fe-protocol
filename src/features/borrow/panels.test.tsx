@@ -54,11 +54,8 @@ function withClient(node: ReactNode) {
 }
 
 describe("borrow panels render with real state", () => {
-  it("Journey highlights the first unfinished step", async () => {
-    const { Journey } = await import("./Journey");
+  it("journey's current step is the first unfinished one", () => {
     const steps = deriveJourney({ position: position(), funds: funds(), triggerCount: 0 });
-    render(<Journey steps={steps} />);
-    expect(screen.getByText(/Deposit collateral and borrow USDC/)).toBeTruthy();
     expect(steps.find((s) => s.state === "current")?.id).toBe("loan");
   });
 

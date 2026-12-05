@@ -8,11 +8,12 @@ import type { MarketView } from "@/domain/market";
 import { toPositionView, type PositionView } from "@/domain/position";
 import { getAgent, listCommands, listTriggers, type AgentWithApproval, type CommandDto, type TriggerDto } from "@/services/api/resources";
 import { readAccount, readWallet, type AccountRaw, type WalletRaw } from "@/services/chain/account";
-import { readOwnerAccountsCached } from "@/services/chain/ownerAccounts";
-import { readLender, readMarket } from "@/services/chain/market";
+import { readOwnerAccounts } from "@/services/chain/accounts";
+import { readLender, readMarket, readPrices } from "@/services/chain/market";
 import { loadProtocolAddresses, type ProtocolAddresses } from "@/services/chain/protocol";
 import { readHlState, readMids, readPerpMarkets, type HlState, type PerpMarket } from "@/services/hl/info";
-import type { Dec } from "@/lib/decimal";
+import { D, fromUnits, type Dec } from "@/lib/decimal";
+import { ORACLE_PRICE_DECIMALS } from "@/config/constants";
 import { qk } from "./keys";
 
 export function useProtocol() {
@@ -30,6 +31,24 @@ export function useMarket() {
   });
 }
 
+/** USD price per whole token. USDC falls back to $1 if the oracle can't answer; mBTC has no fallback. */
+export function usePrices(): { usdc: Dec; btc: Dec | null } {
+  const protocol = useProtocol();
+  const q = useQuery({
+    queryKey: qk.prices,
+    queryFn: () => readPrices(protocol.data!),
+    enabled: !!protocol.data,
+    refetchInterval: POLL.market,
+  });
+  return useMemo(
+    () => ({
+      usdc: q.data?.usdc ? fromUnits(q.data.usdc, ORACLE_PRICE_DECIMALS) : new D(1),
+      btc: q.data?.btc ? fromUnits(q.data.btc, ORACLE_PRICE_DECIMALS) : null,
+    }),
+    [q.data],
+  );
+}
+
 export function useLender(user: Address | undefined) {
   const protocol = useProtocol();
   return useQuery({
@@ -41,12 +60,12 @@ export function useLender(user: Address | undefined) {
   });
 }
 
-/** Accounts the wallet owns. Scans factory logs incrementally and caches the result (see ownerAccounts.ts). */
+/** Accounts the wallet owns, read from the factory. They only change when the user creates one, so don't refetch on focus. */
 export function useOwnerAccounts(owner: Address | undefined) {
   const protocol = useProtocol();
   return useQuery({
     queryKey: qk.ownerAccounts(owner),
-    queryFn: () => readOwnerAccountsCached(protocol.data!.factory, owner!),
+    queryFn: () => readOwnerAccounts(protocol.data!.factory, owner!),
     enabled: !!protocol.data && !!owner,
     staleTime: 60_000,
     refetchOnWindowFocus: false,

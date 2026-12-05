@@ -13,5 +13,6 @@ export const qk = {
   triggers: (user?: Address, account?: Address) => ["triggers", user, account] as const,
   commands: (user?: Address, account?: Address) => ["commands", user, account] as const,
   perpMarkets: ["perpMarkets"] as const,
+  prices: ["prices"] as const,
   mids: ["mids"] as const,
 };

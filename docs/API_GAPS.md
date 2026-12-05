@@ -12,7 +12,7 @@ Status of the problems found while building `fe-protocol`. Legend: **[API]** api
 | 3 | No faucet endpoint | **[API]** `POST /v1/faucet` (`faucet:drip`): mints `FAUCET_AMOUNT` of MockBTC to the signer, per-address cooldown under an advisory lock, `429` with `nextEligibleAt`, `503` if unconfigured. Needs `MOCK_BTC_ADDRESS` + `FAUCET_PRIVATE_KEY` (must own the token, needs HYPE for gas) |
 | 4 | EIP-712 domain had `chainId` = Hyperliquid signature chain, forcing a wallet network hop per signature | **[API]** removed `chainId` from the domain. **[FE]** all chain-switching code and the second wagmi chain deleted. Replay protection is the single-use server nonce + timestamp + action + payload hash (unchanged) |
 | 5 | No CORS | **[API]** `CORS_ORIGINS` allow-list (see below) |
-| 6 | Account discovery was a log scan | **Ponder indexer** (`idx-protocol`): follows `CreateAccount` and each Account's `OwnershipTransferred` (so ownership transfers are tracked, which the factory never announces). **[API]** `GET /v1/accounts?ownerAddress=` reads its GraphQL and re-verifies every row against `AccountFactory.accountToUser`. **[FE]** asks the API first; the chain scan is only a fallback. Covered by an end-to-end test against anvil and a real Ponder process |
+| 6 | Account discovery was a log scan | **[Contract]** `AccountFactory` stores each user's Accounts in a set (`getAccounts(user)`) and Accounts are non-transferable. **[FE]** reads the list on-chain; the Ponder indexer, `GET /v1/accounts` and the log scan were removed |
 | 7 | Core -> EVM bridge needing HYPE on Core | **Assumed USDC pays the gas**, so the FE no longer gates "bridge spot back" on HYPE |
 
 ### CORS, in short
@@ -47,7 +47,6 @@ the API's absolute URL.
 - **Agent expiry [API]:** `GET /v1/agents` returns `approved` but not `validUntil`, so the FE can only react after expiry.
 - **Read endpoints [API]:** `hl-state` / `exit-plan` (PLAN.md section 5). The FE reads Hyperliquid's info API directly and
   reimplements `freePerp` / LTV-capped exit amounts in `src/domain/funds.ts`; that's a second copy of rules owned elsewhere.
-- **Account index [idx-protocol]:** set `ACCOUNT_FACTORY_START_BLOCK` to the factory deploy block (default scans from genesis). The index trails the chain by seconds, so a just-created Account isn't listed immediately; the FE remembers it locally meanwhile. In production run Ponder on Postgres (`DATABASE_URL` + `DATABASE_SCHEMA`) and give the API `INDEXER_URL`.
 - **Config discovery:** MockBTC isn't discoverable from the registry/oracle (`VITE_MOCK_BTC`). A registry getter for supported
   collateral, or an API `GET /v1/config`, would remove it.
 - **Push, not poll:** triggers/agent/Hyperliquid are polled every 5 s, the account every 10 s, the pool every 15 s. SSE/WS for command

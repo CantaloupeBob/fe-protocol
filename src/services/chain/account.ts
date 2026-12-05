@@ -38,6 +38,16 @@ async function orNull<T>(p: Promise<T>): Promise<T | null> {
   }
 }
 
+/** A Core account never goes back to non-existent, so once seen active it is not re-read. */
+const coreActiveAccounts = new Set<Address>();
+
+async function coreActiveCached(account: Address): Promise<boolean> {
+  if (coreActiveAccounts.has(account)) return true;
+  const active = await readCoreUserExists(account);
+  if (active) coreActiveAccounts.add(account);
+  return active;
+}
+
 export async function readAccount(addrs: ProtocolAddresses, account: Address): Promise<AccountRaw> {
   const acct = { address: account, abi: accountAbi } as const;
   const pool = { address: addrs.creditor, abi: creditorAbi } as const;
@@ -67,7 +77,7 @@ export async function readAccount(addrs: ProtocolAddresses, account: Address): P
         functionName: "balanceOf",
         args: [account],
       }),
-      readCoreUserExists(account),
+      coreActiveCached(account),
       price(addrs.mockBtc),
       price(addrs.usdc),
     ]);

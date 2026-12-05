@@ -1,6 +1,6 @@
 import { maxUint256, type Address } from "viem";
 import { accountAbi, erc20Abi } from "@/abi";
-import { BTC_DECIMALS, USDC_DECIMALS } from "@/config/constants";
+import { BTC_DECIMALS, MIN_MARGIN_USDC, USDC_DECIMALS } from "@/config/constants";
 import { dec, max, min, toUnits, ZERO, type Dec } from "@/lib/decimal";
 import type { TxStep } from "@/services/chain/tx";
 import { planCoreMargin, type CoreMarginPlan } from "./activation";
@@ -71,6 +71,7 @@ export function checkBorrow(draft: BorrowDraft, ctx: BorrowContext): BorrowCheck
     errors.push(`USDC has ${USDC_DECIMALS} decimals.`);
   }
   if (draft.depositCol.gt(ctx.walletBtc)) errors.push("Not enough mBTC in your wallet. Use the faucet.");
+  if (draft.margin.gt(0) && draft.margin.lt(MIN_MARGIN_USDC)) errors.push(`The amount sent to Hyperliquid must be at least ${MIN_MARGIN_USDC} USDC (or 0 to skip it).`);
   if (draft.margin.gt(draft.borrow)) errors.push("The part sent to Hyperliquid can't exceed the amount borrowed.");
   if (hasBorrow) {
     if (draft.borrow.gt(m.available)) errors.push("The pool doesn't have that much idle USDC to lend.");
