@@ -44,7 +44,7 @@ export function FundsPanel({
 
   return (
     <Card title="Funds">
-      <p className="font-bold">{status.headline}</p>
+      <p className="stat-label !mt-8 mb-2 block">{status.headline}</p>
       <Notice>{status.detail}</Notice>
 
       <ul className="my-2">
@@ -59,7 +59,7 @@ export function FundsPanel({
 
       {inFlight.length > 0 && (
         <div className="my-2">
-          <p className="font-bold">In transit</p>
+          <p className="stat-label !mt-8 mb-2 block">In transit</p>
           {inFlight.map((m) => (
             <div key={m.id} className="text-sm mb-1">
               {fmt(parseAmountInput(m.amount), 6)} USDC · {MOVE_LABELS[m.kind]} ·{" "}
@@ -71,7 +71,7 @@ export function FundsPanel({
         </div>
       )}
 
-      <p className="font-bold mt-3">Move funds yourself</p>
+      <p className="stat-label !mt-8 mb-2 block">Move funds yourself</p>
       <Notice kind="info">
         These are transactions you sign from your wallet against your Account; they never depend on the backend. Each hop
         can take a minute to land on Hyperliquid.
@@ -119,10 +119,10 @@ function AgentTransfers({ account, funds }: { account: Address; funds: FundsSnap
 
   return (
     <div className="border-t mt-3 pt-2">
-      <p className="font-bold">Move between spot and perp (through your agent)</p>
+      <p className="stat-label !mt-8 mb-2 block">Move between spot and perp (through your agent)</p>
       {!enabled && <Notice kind="warn">Enable trading first: only an approved agent can move funds between spot and perp.</Notice>}
       <fieldset disabled={!enabled || !!started}>
-        <select className="border" value={direction} onChange={(e) => { setDirection(e.target.value as typeof direction); setText(""); }}>
+        <select value={direction} onChange={(e) => { setDirection(e.target.value as typeof direction); setText(""); }}>
           <option value="spot_to_perp">Spot to perp (available {fmt(funds.coreSpot, 6)} USDC)</option>
           <option value="perp_to_spot">Perp to spot (free {fmt(funds.perpFree, 6)} USDC)</option>
         </select>
@@ -138,7 +138,7 @@ function AgentTransfers({ account, funds }: { account: Address; funds: FundsSnap
           onClose={() => { setStarted(null); setText(""); }}
         />
       ) : (
-        <Button disabled={!enabled || !amount || !!error || amount.lte(0)} onClick={() => amount && setStarted(transferRequest(direction, amount))}>
+        <Button className="btn-primary" disabled={!enabled || !amount || !!error || amount.lte(0)} onClick={() => amount && setStarted(transferRequest(direction, amount))}>
           Move
         </Button>
       )}
@@ -195,7 +195,7 @@ function MoveForm({
       {started && amount ? (
         <MoveRun addrs={bundle.protocol} account={account} kind={option.kind} amount={amount.toFixed()} onClose={onDone} />
       ) : (
-        <Button disabled={!canStart} onClick={() => setStarted(true)}>
+        <Button className="btn-primary" disabled={!canStart} onClick={() => setStarted(true)}>
           {MOVE_LABELS[option.kind]}
         </Button>
       )}

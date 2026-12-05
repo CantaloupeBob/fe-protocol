@@ -34,7 +34,7 @@ export function TradePanel({ user, account, tradingEnabled, perpFree }: Props) {
     <Card title="Trade now">
       {!tradingEnabled && <Notice kind="warn">Enable trading (Trading agent panel) before trading.</Notice>}
 
-      <p className="font-bold">Positions</p>
+      <p className="stat-label !mt-8 mb-2 block">Positions</p>
       {positions.length === 0 && <Notice>No open positions.</Notice>}
       <ul>
         {positions.map((p) => (
@@ -125,11 +125,11 @@ function OpenNowForm({
 
   return (
     <div className="mt-3">
-      <p className="font-bold">Open a position now (market order)</p>
+      <p className="stat-label !mt-8 mb-2 block">Open a position now (market order)</p>
       <fieldset disabled={busy || !tradingEnabled} className="grid gap-2">
         <label>
           Asset{" "}
-          <select className="border" value={draft.asset} onChange={(e) => edit({ asset: e.target.value })}>
+          <select value={draft.asset} onChange={(e) => edit({ asset: e.target.value })}>
             {(markets ?? [{ name: draft.asset, maxLeverage: 0, szDecimals: 0 }]).map((m) => (
               <option key={m.name} value={m.name}>
                 {m.name}
@@ -140,7 +140,7 @@ function OpenNowForm({
         </label>
         <label>
           Side{" "}
-          <select className="border" value={draft.isLong ? "long" : "short"} onChange={(e) => edit({ isLong: e.target.value === "long" })}>
+          <select value={draft.isLong ? "long" : "short"} onChange={(e) => edit({ isLong: e.target.value === "long" })}>
             <option value="long">Long (buy)</option>
             <option value="short">Short (sell)</option>
           </select>
@@ -149,7 +149,7 @@ function OpenNowForm({
         <Field label="Leverage (x)" value={draft.leverage} onChange={(x) => edit({ leverage: x })} error={touched ? v.errors.leverage : undefined} />
         <label>
           Margin mode{" "}
-          <select className="border" value={draft.marginMode} onChange={(e) => edit({ marginMode: e.target.value as "cross" | "isolated" })}>
+          <select value={draft.marginMode} onChange={(e) => edit({ marginMode: e.target.value as "cross" | "isolated" })}>
             <option value="cross">Cross</option>
             <option value="isolated">Isolated</option>
           </select>
@@ -166,6 +166,7 @@ function OpenNowForm({
       {touched && <List kind="error" items={v.blocking} />}
       <List kind="warn" items={v.warnings} />
       <Button
+        className="btn-primary mt-4"
         disabled={busy || !tradingEnabled}
         onClick={() => {
           setTouched(true);
@@ -181,7 +182,7 @@ function OpenNowForm({
 function Field({ label, value, onChange, error }: { label: string; value: string; onChange: (v: string) => void; error?: string }) {
   return (
     <label>
-      {label} <input className="border px-1" value={value} onChange={(e) => onChange(e.target.value.replace(",", "."))} />
+      {label} <input className="w-40 max-w-full" value={value} onChange={(e) => onChange(e.target.value.replace(",", "."))} />
       {error && <Notice kind="error">{error}</Notice>}
     </label>
   );
@@ -209,7 +210,7 @@ function RecentCommands({ user, account }: { user: Address; account: Address }) 
   if (!commands || commands.length === 0) return null;
   return (
     <div className="mt-3">
-      <p className="font-bold">Recent actions</p>
+      <p className="stat-label !mt-8 mb-2 block">Recent actions</p>
       <ul>
         {commands.map((c) => (
           <li key={c.id} className="border-t py-1 text-sm">

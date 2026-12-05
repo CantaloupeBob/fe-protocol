@@ -11,22 +11,25 @@ const TABS = [
 
 const tabProps = ({ isPartiallyCurrent }: LinkGetProps) => ({
   "aria-current": isPartiallyCurrent ? ("page" as const) : undefined,
-  className: `px-3 py-1 ${isPartiallyCurrent ? "font-bold underline" : ""}`,
+  className: `py-1 text-xs uppercase tracking-[0.2em] transition-colors border-b ${isPartiallyCurrent ? "text-lime border-lime" : "text-fog border-transparent hover:text-ivory"}`,
 });
 
 export function Layout({ children }: { children: ReactNode }) {
   return (
-    <div className="max-w-4xl mx-auto p-4">
-      <header className="flex items-center justify-between mb-4">
-        <nav className="flex gap-1" aria-label="Main">
+    <div className="max-w-4xl mx-auto px-6 pb-24">
+      <header className="flex items-center justify-between py-8 mb-10 border-b border-line">
+        <div className="flex items-center gap-12">
+          <span className="text-sm font-extralight uppercase tracking-[0.35em]">Protocol</span>
+        <nav className="flex gap-8" aria-label="Main">
           {TABS.map((t) => (
             <Link key={t.to} to={t.to} getProps={tabProps}>
               {t.label}
             </Link>
           ))}
         </nav>
-        <div className="flex items-center gap-3">
-          <span className="text-sm opacity-70">{env.network}</span>
+        </div>
+        <div className="flex items-center gap-4">
+          <span className="text-[0.65rem] uppercase tracking-[0.2em] text-fog border border-line px-2 py-0.5">{env.network}</span>
           <ConnectButton />
         </div>
       </header>

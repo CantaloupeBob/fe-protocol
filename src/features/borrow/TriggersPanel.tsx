@@ -75,7 +75,7 @@ function TriggerForm({ user, account, tradingEnabled, perpFree }: Props) {
 
   return (
     <div className="mb-4">
-      <p className="font-bold">New trigger</p>
+      <p className="stat-label !mt-8 mb-2 block">New trigger</p>
       {!tradingEnabled && (
         <Notice kind="warn">Enable trading (Trading agent panel) before creating triggers: the API rejects them otherwise.</Notice>
       )}
@@ -83,7 +83,7 @@ function TriggerForm({ user, account, tradingEnabled, perpFree }: Props) {
       <fieldset disabled={submitting} className="grid gap-2">
         <label>
           Asset{" "}
-          <select className="border" value={draft.asset} onChange={(e) => edit({ asset: e.target.value })}>
+          <select value={draft.asset} onChange={(e) => edit({ asset: e.target.value })}>
             {(markets ?? [{ name: draft.asset, maxLeverage: 0, szDecimals: 0 }]).map((m) => (
               <option key={m.name} value={m.name}>
                 {m.name}
@@ -96,7 +96,7 @@ function TriggerForm({ user, account, tradingEnabled, perpFree }: Props) {
 
         <label>
           Side{" "}
-          <select className="border" value={draft.isLong ? "long" : "short"} onChange={(e) => edit({ isLong: e.target.value === "long" })}>
+          <select value={draft.isLong ? "long" : "short"} onChange={(e) => edit({ isLong: e.target.value === "long" })}>
             <option value="long">Long (buy)</option>
             <option value="short">Short (sell)</option>
           </select>
@@ -107,7 +107,7 @@ function TriggerForm({ user, account, tradingEnabled, perpFree }: Props) {
 
         <label>
           Margin mode{" "}
-          <select className="border" value={draft.marginMode} onChange={(e) => edit({ marginMode: e.target.value as "cross" | "isolated" })}>
+          <select value={draft.marginMode} onChange={(e) => edit({ marginMode: e.target.value as "cross" | "isolated" })}>
             <option value="cross">Cross</option>
             <option value="isolated">Isolated</option>
           </select>
@@ -120,7 +120,7 @@ function TriggerForm({ user, account, tradingEnabled, perpFree }: Props) {
 
         <label>
           Fire when{" "}
-          <select className="border" value={draft.conditionType} onChange={(e) => edit({ conditionType: e.target.value as TriggerDraft["conditionType"] })}>
+          <select value={draft.conditionType} onChange={(e) => edit({ conditionType: e.target.value as TriggerDraft["conditionType"] })}>
             <option value="price">Price crosses a level</option>
             <option value="price_move">Price moves fast</option>
           </select>
@@ -128,12 +128,12 @@ function TriggerForm({ user, account, tradingEnabled, perpFree }: Props) {
 
         {draft.conditionType === "price" ? (
           <div>
-            <select className="border" value={draft.priceDirection} onChange={(e) => edit({ priceDirection: e.target.value as "above" | "below" })}>
+            <select value={draft.priceDirection} onChange={(e) => edit({ priceDirection: e.target.value as "above" | "below" })}>
               <option value="above">Price goes above</option>
               <option value="below">Price goes below</option>
             </select>{" "}
             <input
-              className="border px-1"
+              className="w-40 max-w-full"
               inputMode="decimal"
               placeholder="trigger price"
               value={draft.triggerPrice}
@@ -143,7 +143,7 @@ function TriggerForm({ user, account, tradingEnabled, perpFree }: Props) {
           </div>
         ) : (
           <div className="grid gap-1">
-            <select className="border" value={draft.moveDirection} onChange={(e) => edit({ moveDirection: e.target.value as "up" | "down" })}>
+            <select value={draft.moveDirection} onChange={(e) => edit({ moveDirection: e.target.value as "up" | "down" })}>
               <option value="down">Moves down</option>
               <option value="up">Moves up</option>
             </select>
@@ -163,7 +163,7 @@ function TriggerForm({ user, account, tradingEnabled, perpFree }: Props) {
 
         <label>
           Expires (optional){" "}
-          <input className="border" type="datetime-local" value={draft.expiresAt} onChange={(e) => edit({ expiresAt: e.target.value })} />
+          <input type="datetime-local" value={draft.expiresAt} onChange={(e) => edit({ expiresAt: e.target.value })} />
           <FieldError message={err("expiresAt")} />
         </label>
       </fieldset>
@@ -178,7 +178,7 @@ function TriggerForm({ user, account, tradingEnabled, perpFree }: Props) {
       {submitting && child ? (
         <SubmitFeedback actor={child} />
       ) : (
-        <Button disabled={!tradingEnabled} onClick={() => actor.send({ type: "SUBMIT" })}>
+        <Button className="btn-primary" disabled={!tradingEnabled} onClick={() => actor.send({ type: "SUBMIT" })}>
           Create trigger
         </Button>
       )}
@@ -213,7 +213,7 @@ function TextField({
   return (
     <label>
       {label}{" "}
-      <input className="border px-1" value={value} onChange={(e) => onChange(e.target.value.replace(",", "."))} />
+      <input className="w-40 max-w-full" value={value} onChange={(e) => onChange(e.target.value.replace(",", "."))} />
       <FieldError message={error} />
     </label>
   );
@@ -227,7 +227,7 @@ function TriggerList({ user, account }: { user: Address; account: Address }) {
 
   return (
     <div>
-      <p className="font-bold">Your triggers</p>
+      <p className="stat-label !mt-8 mb-2 block">Your triggers</p>
       {isLoading && <Notice>Loading…</Notice>}
       {error && <Notice kind="error">{friendlyApiError(undefined, undefined, error.message)}</Notice>}
       {triggers && triggers.length === 0 && <Notice>No triggers yet.</Notice>}

@@ -58,7 +58,7 @@ export function AgentPanel({ account, coreActive }: { account: Address; coreActi
       {stage === "needsAgent" && (
         <div>
           <Notice kind="ok">Your Hyperliquid account is active. Enable trading to continue: you sign a request, then approve the new agent from your wallet.</Notice>
-          <Button onClick={() => actor.send({ type: "CREATE" })}>Enable trading</Button>
+          <Button className="btn-primary" onClick={() => actor.send({ type: "CREATE" })}>Enable trading</Button>
         </div>
       )}
 
@@ -72,7 +72,7 @@ export function AgentPanel({ account, coreActive }: { account: Address; coreActi
               ? "This agent isn't approved on Hyperliquid (never approved, or its approval expired). Approve it from your Account."
               : "Approve this agent from your Account (a transaction from your wallet)."}
           </Notice>
-          <Button onClick={() => actor.send({ type: "APPROVE" })}>Approve agent</Button>
+          <Button className="btn-primary" onClick={() => actor.send({ type: "APPROVE" })}>Approve agent</Button>
         </div>
       )}
 

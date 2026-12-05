@@ -14,13 +14,13 @@ export function Toaster() {
           key={t.id}
           role={t.kind === "error" ? "alert" : "status"}
           data-kind={t.kind}
-          className="border bg-white p-3 text-sm shadow"
+          className="border border-line-strong bg-ink-2/95 backdrop-blur p-4 text-sm shadow-lg shadow-black/30"
         >
           <div className="flex items-start justify-between gap-2">
             <p>
               {ICON[t.kind]} <strong>{t.title}</strong>
             </p>
-            <button type="button" aria-label="Dismiss" onClick={() => dismiss(t.id)}>
+            <button type="button" aria-label="Dismiss" className="!border-0 !p-0 !text-base text-fog" onClick={() => dismiss(t.id)}>
               ×
             </button>
           </div>

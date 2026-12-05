@@ -36,7 +36,7 @@ function CreateAccountFlow({
         trading account.
       </p>
 
-      {snap.matches("idle") && <Button onClick={() => actor.send({ type: "CREATE" })}>Create Account</Button>}
+      {snap.matches("idle") && <Button className="btn-primary" onClick={() => actor.send({ type: "CREATE" })}>Create Account</Button>}
       {snap.matches("creating") && txActor && <TxFlowView actor={txActor} />}
       {snap.matches("resolving") && <Notice>Account created. Looking up its address…</Notice>}
       {snap.matches("resolveFailed") && (
@@ -67,7 +67,7 @@ export function AccountPicker({ owner, selected }: { owner: `0x${string}`; selec
     <div className="mb-4 text-sm">
       <label>
         Account:{" "}
-        <select className="border" value={selected} onChange={(e) => select(owner, e.target.value as `0x${string}`)}>
+        <select value={selected} onChange={(e) => select(owner, e.target.value as `0x${string}`)}>
           {(accounts ?? [selected]).map((a) => (
             <option key={a} value={a}>
               {a}

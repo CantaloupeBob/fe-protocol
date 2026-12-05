@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useAccount } from "wagmi";
 import { erc20Abi } from "@/abi";
-import { Button, Card, List, Notice, Stat, AmountInput, tokenValue } from "@/components/ui";
+import { Button, Card, List, Notice, Stat, StatGrid, AmountInput, tokenValue } from "@/components/ui";
 import { TxFlowRunner } from "@/components/TxFlowView";
 import { planDeposit, planWithdraw } from "@/domain/lend";
 import { validateDeposit, validateWithdraw } from "@/domain/market";
@@ -17,6 +17,7 @@ export function MarketStats() {
   if (error || !m) return <Card title="Pool"><Notice kind="error">Couldn't load the pool: {error ? userMessage(error) : "try again shortly."}</Notice></Card>;
   return (
     <Card title="USDC lending pool">
+      <StatGrid>
       <Stat label="Total supplied" value={fmtUsd(m.totalSupplied)} />
       <Stat label="Total borrowed" value={fmtUsd(m.totalBorrowed)} />
       <Stat label="Available to withdraw / borrow" value={fmtUsd(m.available)} />
@@ -26,6 +27,7 @@ export function MarketStats() {
       <Stat label="Max LTV" value={fmtPct(m.ltv, 0)} />
       <Stat label="Liquidation threshold" value={fmtPct(m.liquidationThreshold, 0)} />
       <Stat label="Deposit cap" value={m.depositCap ? fmtUsd(m.depositCap) : "None"} />
+      </StatGrid>
     </Card>
   );
 }
@@ -72,11 +74,13 @@ export function LenderPanel() {
 
   return (
     <Card title="Your position">
-      <Stat label="Supplied" value={fmtUsd(lender.supplied, 6)} />
-      <Stat label="Wallet USDC" value={tokenValue(lender.walletUsdc, "USDC", usdcPrice)} />
-      <Stat label="Withdrawable now" value={fmtUsd(lender.withdrawable, 6)} hint="limited by idle cash in the pool" />
+      <StatGrid>
+        <Stat hero label="Supplied" value={fmtUsd(lender.supplied, 6)} />
+        <Stat label="Wallet USDC" value={tokenValue(lender.walletUsdc, "USDC", usdcPrice)} />
+        <Stat label="Withdrawable now" value={fmtUsd(lender.withdrawable, 6)} hint="limited by idle cash in the pool" />
+      </StatGrid>
 
-      <div className="flex gap-2 my-2">
+      <div className="flex gap-2 mt-6">
         <Button disabled={!!run} onClick={() => { setMode("deposit"); setText(""); }} aria-pressed={mode === "deposit"}>Deposit</Button>
         <Button disabled={!!run} onClick={() => { setMode("withdraw"); setText(""); }} aria-pressed={mode === "withdraw"}>Withdraw</Button>
       </div>
@@ -107,7 +111,7 @@ export function LenderPanel() {
           onClose={() => setRun(null)}
         />
       ) : (
-        <Button disabled={!canSubmit} onClick={start}>
+        <Button className="btn-primary" disabled={!canSubmit} onClick={start}>
           {mode === "deposit" ? "Deposit" : "Withdraw"}
         </Button>
       )}

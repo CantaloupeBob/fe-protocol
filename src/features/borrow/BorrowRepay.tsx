@@ -148,7 +148,7 @@ function BorrowForm({ user, account, bundle }: Props) {
           onClose={() => setRun(null)}
         />
       ) : (
-        <Button disabled={!check.canSubmit} onClick={start}>
+        <Button className="btn-primary" disabled={!check.canSubmit} onClick={start}>
           {draft.depositCol.gt(0) && draft.borrow.gt(0)
             ? "Deposit & borrow"
             : draft.depositCol.gt(0)
@@ -259,7 +259,7 @@ function RepayForm({ user, account, bundle }: Props) {
           onClose={() => setRun(null)}
         />
       ) : (
-        <Button disabled={!check.canSubmit} onClick={start}>
+        <Button className="btn-primary" disabled={!check.canSubmit} onClick={start}>
           {check.repayAmount.gt(0) && draft.withdrawCol.gt(0)
             ? "Repay & withdraw"
             : check.repayAmount.gt(0)

@@ -105,7 +105,7 @@ function Dashboard({ user, account }: { user: `0x${string}`; account: `0x${strin
 function NextStepHint({ step, ids }: { step?: { id: JourneyStepId; title: string; hint: string }; ids: JourneyStepId[] }) {
   if (!step || !ids.includes(step.id)) return null;
   return (
-    <div className="mb-1 border-l-4 pl-2">
+    <div className="-mt-3 mb-6">
       <Notice>
         <strong>Next: {step.title}.</strong> {step.hint}
       </Notice>

@@ -15,7 +15,7 @@ export function ConnectButton() {
         <Button disabled={!connector || isPending} onClick={() => connector && connect({ connector })}>
           {isPending ? "Connecting…" : "Connect wallet"}
         </Button>
-        {error && <span role="alert"> {error.message}</span>}
+        {error && <span role="alert" className="text-xs text-fog"> {error.message}</span>}
       </div>
     );
   }
@@ -27,7 +27,7 @@ export function ConnectButton() {
           Switch to {evmChain.name}
         </Button>
       )}
-      <span title={address}>{shortAddress(address)}</span>
+      <span title={address} className="font-mono text-sm text-ivory-dim">{shortAddress(address)}</span>
       <Button onClick={() => disconnect()}>Disconnect</Button>
     </div>
   );

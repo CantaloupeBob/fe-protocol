@@ -3,25 +3,38 @@ import type { Address } from "viem";
 import type { Dec } from "@/lib/decimal";
 import { fmt, fmtUsd, parseAmountInput } from "@/lib/decimal";
 
-/** Deliberately unstyled building blocks. Styling comes later. */
-
 export function Card({ title, children, id }: { title?: string; children: ReactNode; id?: string }) {
   return (
-    <section id={id} className="border p-4 mb-4">
-      {title && <h2 className="font-bold mb-2">{title}</h2>}
+    <section id={id} className="panel">
+      {title && <h2 className="eyebrow">{title}</h2>}
       {children}
     </section>
   );
 }
 
-export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
+export function Stat({
+  label,
+  value,
+  hint,
+  hero,
+}: {
+  label: string;
+  value: ReactNode;
+  hint?: string;
+  hero?: boolean;
+}) {
   return (
-    <div className="mb-1">
-      <span className="opacity-70">{label}: </span>
-      <span>{value}</span>
-      {hint && <span className="opacity-60 text-sm"> ({hint})</span>}
+    <div className={`stat ${hero ? "hero-stat" : ""}`}>
+      <span className="stat-label">{label}</span>
+      <span className="stat-value">{value}</span>
+      {hint && <span className="stat-hint">{hint}</span>}
     </div>
   );
+}
+
+/** A responsive grid of Stat tiles. */
+export function StatGrid({ children }: { children: ReactNode }) {
+  return <div className="stat-grid">{children}</div>;
 }
 
 export function Notice({
@@ -31,16 +44,15 @@ export function Notice({
   kind?: "info" | "warn" | "error" | "ok";
   children: ReactNode;
 }) {
-  const prefix = { info: "ℹ", warn: "⚠", error: "✖", ok: "✔" }[kind];
   return (
-    <p role={kind === "error" ? "alert" : "status"} className="my-1 text-sm">
-      {prefix} {children}
+    <p role={kind === "error" ? "alert" : "status"} className={`notice notice-${kind}`}>
+      {children}
     </p>
   );
 }
 
 export function Button(props: React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button type="button" {...props} className={`border px-3 py-1 disabled:opacity-40 ${props.className ?? ""}`} />;
+  return <button type="button" {...props} className={`disabled:opacity-40 ${props.className ?? ""}`} />;
 }
 
 export const shortAddress = (a: Address | string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
@@ -73,8 +85,8 @@ export function AmountInput({
   const parsed = parseAmountInput(value);
   const invalid = value !== "" && parsed === null;
   return (
-    <label className="block mb-2">
-      <span className="block text-sm">{label}</span>
+    <label className="block my-4">
+      <span className="stat-label block mb-1">{label}</span>
       {balance && (
         <span className="block text-sm opacity-70">
           Wallet balance: {fmt(balance, dp)} {unit}
@@ -82,7 +94,7 @@ export function AmountInput({
         </span>
       )}
       <input
-        className="border px-2 py-1"
+        className="w-56 max-w-full"
         inputMode="decimal"
         placeholder="0.0"
         value={value}
