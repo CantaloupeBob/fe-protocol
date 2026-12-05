@@ -89,7 +89,7 @@ describe("borrow panels render with real state", () => {
     const { AgentPanel } = await import("./AgentPanel");
     render(withClient(<AgentPanel account={ACCOUNT} coreActive={false} />));
     // agent query fails (network disabled) so it stays loading; it must not offer to create an agent.
-    expect(screen.queryByRole("button", { name: "Create agent" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Enable trading" })).toBeNull();
   });
 
   it("AgentPanel offers to create an agent once Core is active and the API has none", async () => {
@@ -99,7 +99,7 @@ describe("borrow panels render with real state", () => {
     );
     const { AgentPanel } = await import("./AgentPanel");
     render(withClient(<AgentPanel account={ACCOUNT} coreActive />));
-    expect(await screen.findByRole("button", { name: "Create agent" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Enable trading" })).toBeTruthy();
   });
 
   it("AgentPanel shows trading enabled for an approved agent, and asks to re-approve an expired one", async () => {

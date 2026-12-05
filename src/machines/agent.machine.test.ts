@@ -69,8 +69,15 @@ describe("agentMachine", () => {
     expect(stage()).toBe("needsApproval");
   });
 
-  it("walks create -> approve -> wait -> ready", async () => {
+  it("creates the agent and goes straight on to approve it, in one step", async () => {
     const { actor, observe, stage } = setup();
+    observe({ coreActive: true, agent: null });
+    actor.send({ type: "CREATE" });
+    await waitFor(actor, () => stage() === "ready", { timeout: 2000 });
+  });
+
+  it("keeps the created agent for a retry when the approval is cancelled", async () => {
+    const { actor, observe, stage } = setup({ txResult: "cancelled" });
     observe({ coreActive: true, agent: null });
     actor.send({ type: "CREATE" });
     await waitFor(actor, () => stage() === "needsApproval", { timeout: 2000 });
@@ -78,9 +85,6 @@ describe("agentMachine", () => {
     // the API read hasn't caught up yet: must not flicker back to needsAgent
     observe({ coreActive: true, agent: null });
     expect(stage()).toBe("needsApproval");
-
-    actor.send({ type: "APPROVE" });
-    await waitFor(actor, () => stage() === "ready", { timeout: 2000 });
   });
 
   it("returns to needsAgent if the user cancels the signature", async () => {

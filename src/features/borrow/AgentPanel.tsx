@@ -57,8 +57,8 @@ export function AgentPanel({ account, coreActive }: { account: Address; coreActi
 
       {stage === "needsAgent" && (
         <div>
-          <Notice kind="ok">Your Hyperliquid account is active. Enable trading to continue.</Notice>
-          <Button onClick={() => actor.send({ type: "CREATE" })}>Create agent</Button>
+          <Notice kind="ok">Your Hyperliquid account is active. Enable trading to continue: you sign a request, then approve the new agent from your wallet.</Notice>
+          <Button onClick={() => actor.send({ type: "CREATE" })}>Enable trading</Button>
         </div>
       )}
 

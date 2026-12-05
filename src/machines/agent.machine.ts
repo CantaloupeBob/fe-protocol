@@ -18,7 +18,7 @@ import { txFlowMachine } from "./txFlow.machine";
  *           -> ready               Hyperliquid lists it
  *
  * Workflow states (user actions in flight):
- *   creatingAgent       signed POST /v1/agents                        (child: signedRequestMachine)
+ *   creatingAgent       signed POST /v1/agents, then straight on to approving (child: signedRequestMachine)
  *   approving           Account.enableTradingOnHlCore transaction     (child: txFlowMachine)
  *   awaitingHlApproval  CoreWriter is async; poll until approved
  *   approvalDelayed     polling timed out; the tx succeeded, Hyperliquid is just slow. Keep waiting or resend.
@@ -128,7 +128,8 @@ export const agentMachine = setup({
         onDone: [
           {
             guard: ({ event }) => event.output.status === "success",
-            target: "observing.needsApproval",
+            // One step for the user: as soon as the agent exists, ask the Account to approve it.
+            target: "approving",
             actions: assign({
               created: ({ event }) =>
                 event.output.status === "success"
