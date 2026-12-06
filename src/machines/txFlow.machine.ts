@@ -226,7 +226,7 @@ export const txFlowMachine = setup({
       },
     },
     rejected: {
-      entry: "toastFailure",
+      entry: "toastDismiss",
       on: {
         RETRY: { target: "running.switchingChain" },
         CANCEL: "cancelled",

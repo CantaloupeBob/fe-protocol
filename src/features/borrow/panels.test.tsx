@@ -86,7 +86,7 @@ describe("borrow panels render with real state", () => {
   });
 
   it("AgentPanel waits for Core activation before offering an agent", async () => {
-    const { AgentPanel } = await import("./AgentPanel");
+    const { AgentPanel } = await import("../trade/AgentPanel");
     render(withClient(<AgentPanel account={ACCOUNT} coreActive={false} />));
     // agent query fails (network disabled) so it stays loading; it must not offer to create an agent.
     expect(screen.queryByRole("button", { name: "Enable trading" })).toBeNull();
@@ -97,7 +97,7 @@ describe("borrow panels render with real state", () => {
       "fetch",
       vi.fn(async () => new Response(JSON.stringify({ error: { code: "not_found", message: "Account has no active agent" } }), { status: 404 })),
     );
-    const { AgentPanel } = await import("./AgentPanel");
+    const { AgentPanel } = await import("../trade/AgentPanel");
     render(withClient(<AgentPanel account={ACCOUNT} coreActive />));
     expect(await screen.findByRole("button", { name: "Enable trading" })).toBeTruthy();
   });
@@ -109,7 +109,7 @@ describe("borrow panels render with real state", () => {
         name: "ap-1234abcd", status: "active", createdAt: new Date().toISOString(), revokedAt: null, approved,
       },
     });
-    const { AgentPanel } = await import("./AgentPanel");
+    const { AgentPanel } = await import("../trade/AgentPanel");
 
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(agent(true)), { status: 200 })));
     const ok = render(withClient(<AgentPanel account={ACCOUNT} coreActive />));
@@ -121,38 +121,37 @@ describe("borrow panels render with real state", () => {
     expect(await screen.findByRole("button", { name: "Approve agent" })).toBeTruthy();
   });
 
-  it("FundsPanel offers agent-signed spot/perp moves only once trading is enabled", async () => {
-    const { FundsPanel } = await import("./FundsPanel");
-    const off = render(withClient(<FundsPanel account={ACCOUNT} bundle={bundle} funds={funds({ coreActive: true, coreSpot: dec("50") })} />));
+  it("SpotPerpTransfer offers agent-signed spot/perp moves only once trading is enabled", async () => {
+    const { SpotPerpTransfer } = await import("./FundsPanel");
+    const off = render(withClient(<SpotPerpTransfer account={ACCOUNT} funds={funds({ coreActive: true, coreSpot: dec("50") })} />));
     expect(screen.getByText(/Enable trading first: only an approved agent/)).toBeTruthy();
     off.unmount();
-    render(withClient(<FundsPanel account={ACCOUNT} bundle={bundle} funds={funds({ coreActive: true, coreSpot: dec("50"), agent: "approved" })} />));
+    render(withClient(<SpotPerpTransfer account={ACCOUNT} funds={funds({ coreActive: true, coreSpot: dec("50"), agent: "approved" })} />));
     expect(screen.queryByText(/Enable trading first/)).toBeNull();
     fireEvent.change(screen.getAllByPlaceholderText("0.0").at(-1)!, { target: { value: "60" } });
     expect(screen.getByText(/At most 50/)).toBeTruthy();
   });
 
-  it("TradePanel lists positions with close buttons and keeps actions off until trading is enabled", async () => {
-    const { TradePanel } = await import("./TradePanel");
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ commands: [] }), { status: 200 })));
-    const { rerender } = render(withClient(<TradePanel user={USER} account={ACCOUNT} tradingEnabled={false} perpFree={dec("0")} />));
+  it("MarketOrderForm keeps orders off until trading is enabled, then validates on submit", async () => {
+    const { MarketOrderForm } = await import("../trade/MarketOrderForm");
+    const { rerender } = render(withClient(<MarketOrderForm account={ACCOUNT} asset="BTC" tradingEnabled={false} perpFree={dec("0")} />));
     expect(screen.getByText(/Enable trading/)).toBeTruthy();
     expect((screen.getByRole("button", { name: /at market/ }) as HTMLButtonElement).disabled).toBe(true);
-    rerender(withClient(<TradePanel user={USER} account={ACCOUNT} tradingEnabled perpFree={dec("0")} />));
+    rerender(withClient(<MarketOrderForm account={ACCOUNT} asset="BTC" tradingEnabled perpFree={dec("0")} />));
     fireEvent.click(screen.getByRole("button", { name: /at market/ }));
     expect(await screen.findByText(/Enter a position size/)).toBeTruthy();
   });
 
-  it("TriggersPanel blocks creation until trading is enabled", async () => {
-    const { TriggersPanel } = await import("./TriggersPanel");
-    render(withClient(<TriggersPanel user={USER} account={ACCOUNT} tradingEnabled={false} perpFree={dec("0")} />));
+  it("TriggerOrderForm blocks creation until trading is enabled", async () => {
+    const { TriggerOrderForm } = await import("../trade/TriggerOrderForm");
+    render(withClient(<TriggerOrderForm user={USER} account={ACCOUNT} asset="BTC" tradingEnabled={false} perpFree={dec("0")} />));
     expect(screen.getByText(/Enable trading/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Create trigger" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("TriggersPanel shows field errors from validation on submit", async () => {
-    const { TriggersPanel } = await import("./TriggersPanel");
-    render(withClient(<TriggersPanel user={USER} account={ACCOUNT} tradingEnabled perpFree={dec("0")} />));
+  it("TriggerOrderForm shows field errors from validation on submit", async () => {
+    const { TriggerOrderForm } = await import("../trade/TriggerOrderForm");
+    render(withClient(<TriggerOrderForm user={USER} account={ACCOUNT} asset="BTC" tradingEnabled perpFree={dec("0")} />));
     fireEvent.click(screen.getByRole("button", { name: "Create trigger" }));
     expect(await screen.findByText(/Enter a position size/)).toBeTruthy();
     expect(screen.getByText(/Enter a trigger price/)).toBeTruthy();

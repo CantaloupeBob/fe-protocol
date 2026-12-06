@@ -1,10 +1,11 @@
-import { useActorRef, useSelector } from "@xstate/react";
+import { useSelector } from "@xstate/react";
 import { useAccount } from "wagmi";
 import { TxFlowView } from "@/components/TxFlowView";
 import { Button, Card, Notice, shortAddress } from "@/components/ui";
 import { createAccountMachine } from "@/machines/createAccount.machine";
 import type { TxFlowActor } from "@/machines/txFlow.machine";
 import { useOwnerAccounts, useProtocol } from "@/queries";
+import { usePersistentActor } from "@/store/flows";
 import { useSessionStore } from "@/store/session";
 import { useQueryClient } from "@tanstack/react-query";
 import { qk } from "@/queries/keys";
@@ -25,18 +26,21 @@ function CreateAccountFlow({
   addrs: NonNullable<ReturnType<typeof useProtocol>["data"]>;
 }) {
   const qc = useQueryClient();
-  const actor = useActorRef(createAccountMachine, { input: { owner, addrs } });
+  // Kept (even when idle-looking states are done) until the user continues, since the new Account isn't listed yet.
+  const actor = usePersistentActor(`create-account:${owner}`, createAccountMachine, () => ({ owner, addrs }), {
+    keepAlive: (snap) => !snap.matches("idle"),
+  });
   const snap = useSelector(actor, (s) => s);
   const txActor = snap.children.createTx as TxFlowActor | undefined;
 
   return (
     <Card title="Create your Account">
-      <p className="mb-2">
+      <p className="mb-6 text-sm text-ivory-dim">
         An Account is a contract only you control. It holds your collateral, owns your loan, and is your Hyperliquid
-        trading account.
+        trading account. You only need one.
       </p>
 
-      {snap.matches("idle") && <Button className="btn-primary" onClick={() => actor.send({ type: "CREATE" })}>Create Account</Button>}
+      {snap.matches("idle") && <Button className="btn-primary btn-block" onClick={() => actor.send({ type: "CREATE" })}>Create Account</Button>}
       {snap.matches("creating") && txActor && <TxFlowView actor={txActor} />}
       {snap.matches("resolving") && <Notice>Account created. Looking up its address…</Notice>}
       {snap.matches("resolveFailed") && (
@@ -51,7 +55,14 @@ function CreateAccountFlow({
       {snap.matches("done") && snap.context.account && (
         <Notice kind="ok">
           Account {shortAddress(snap.context.account)} created.{" "}
-          <Button onClick={() => void qc.invalidateQueries({ queryKey: qk.ownerAccounts(owner) })}>Continue</Button>
+          <Button
+            onClick={() => {
+              actor.send({ type: "RESET" });
+              void qc.invalidateQueries({ queryKey: qk.ownerAccounts(owner) });
+            }}
+          >
+            Continue
+          </Button>
         </Notice>
       )}
     </Card>
@@ -62,19 +73,24 @@ function CreateAccountFlow({
 export function AccountPicker({ owner, selected }: { owner: `0x${string}`; selected: `0x${string}` }) {
   const { data: accounts } = useOwnerAccounts(owner);
   const select = useSessionStore((s) => s.selectAccount);
+  const list = accounts ?? [selected];
 
   return (
-    <div className="mb-4 text-sm">
-      <label>
-        Account:{" "}
+    <label className="flex items-center gap-3 text-sm">
+      <span className="stat-label">Account</span>
+      {list.length > 1 ? (
         <select value={selected} onChange={(e) => select(owner, e.target.value as `0x${string}`)}>
-          {(accounts ?? [selected]).map((a) => (
+          {list.map((a) => (
             <option key={a} value={a}>
-              {a}
+              {shortAddress(a)}
             </option>
           ))}
         </select>
-      </label>
-    </div>
+      ) : (
+        <span className="font-mono text-ivory-dim border border-line px-2 py-1" title={selected}>
+          {shortAddress(selected)}
+        </span>
+      )}
+    </label>
   );
 }

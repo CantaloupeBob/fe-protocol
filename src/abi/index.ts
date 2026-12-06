@@ -77,6 +77,7 @@ export const creditorAbi = [
     "function totalSupply() view returns (uint256)",
     "function availableAssets() view returns (uint256)",
     "function utilization() view returns (uint256)",
+    "function interestRateStrategy() view returns (address)",
     "function marketState() view returns (uint256 currentBorrowIndex, uint256 currentBorrowRate, uint40 lastUpdatedTimestamp)",
     "function borrowCap() view returns (uint256)",
     "function depositCap() view returns (uint256)",
@@ -125,3 +126,10 @@ export const accountAbi = [
   ]),
   ...errorsAbi,
 ] as const;
+
+export const rateStrategyAbi = parseAbi([
+  "function baseRate() view returns (uint256)",
+  "function rateSlope1() view returns (uint256)",
+  "function rateSlope2() view returns (uint256)",
+  "function optimalUsageRatio() view returns (uint256)",
+]);

@@ -1,114 +1,146 @@
-import { useAccount } from "wagmi";
-import { Card, Notice } from "@/components/ui";
-import { deriveJourney, type JourneyStepId } from "@/domain/journey";
-import { userMessage } from "@/lib/errors";
-import {
-  useAccountBundle,
-  useFunds,
-  useOwnerAccounts,
-  useProtocol,
-  useTriggers,
-} from "@/queries";
-import { selectedAccountOf, useSessionStore } from "@/store/session";
-import { AgentPanel } from "./AgentPanel";
-import { BorrowRepayPanel } from "./BorrowRepay";
-import { AccountPicker, CreateAccountPanel } from "./CreateAccount";
+import { useState } from "react";
+import { Card, Segmented } from "@/components/ui";
+import { deriveJourney, type JourneyStep } from "@/domain/journey";
+import { AccountGate } from "@/features/account/AccountGate";
+import { CommandHistory, OpenOrders, PositionsTable, useRefreshOnCommandDone } from "@/features/trade/Activity";
+import { TradeTicket } from "@/features/trade/TradeTicket";
+import { TriggerList } from "@/features/trade/TriggerOrderForm";
+import { useAccountBundle, useCommands, useFunds, useHlState, useTriggers } from "@/queries";
+import { ActionPanel, type ActionTab } from "./BorrowRepay";
 import { FundsPanel } from "./FundsPanel";
 import { PositionPanel } from "./PositionPanel";
-import { TradePanel } from "./TradePanel";
-import { TriggersPanel } from "./TriggersPanel";
 
 export function BorrowPage(_props: { path?: string }) {
-  const { address } = useAccount();
-  const protocol = useProtocol();
-  const accounts = useOwnerAccounts(address);
-  const selected = useSessionStore(selectedAccountOf(address));
-
-  if (!address) {
-    return (
-      <Card title="Borrow">
-        <Notice>Connect your wallet to borrow.</Notice>
-      </Card>
-    );
-  }
-  if (protocol.error) {
-    return <Notice kind="error">Couldn't read the protocol contracts: {userMessage(protocol.error)}</Notice>;
-  }
-  if (accounts.isLoading || protocol.isLoading) {
-    return <Card title="Borrow">Looking for your Accounts…</Card>;
-  }
-
-  const account = selected && accounts.data?.includes(selected) ? selected : accounts.data?.[0];
-  if (!account) {
-    return (
-      <div>
-        {accounts.error && (
-          <Notice kind="warn">
-            Couldn't read your existing Accounts ({userMessage(accounts.error)}). Reload to try again before creating a new one.
-          </Notice>
-        )}
-        <CreateAccountPanel />
-      </div>
-    );
-  }
-
   return (
-    <div>
-      <AccountPicker owner={address} selected={account} />
-      <Dashboard key={account} user={address} account={account} />
-    </div>
+    <AccountGate
+      title="Borrow"
+      subtitle="Borrow USDC against BTC, put it to work as perp margin, and manage the whole position in one place."
+      verb="borrow"
+    >
+      {({ user, account }) => <Dashboard key={account} user={user} account={account} />}
+    </AccountGate>
   );
 }
+
+type ActivityTab = "positions" | "orders" | "triggers" | "history";
 
 function Dashboard({ user, account }: { user: `0x${string}`; account: `0x${string}` }) {
   const bundle = useAccountBundle(account);
   const funds = useFunds(user, account);
-  const triggers = useTriggers(user, account);
+  const hl = useHlState(account).data;
+  const triggers = useTriggers(user, account).data;
+  const commands = useCommands(user, account).data;
+  useRefreshOnCommandDone(commands);
 
-  if (!bundle || !funds) return <Card title="Your Account">Loading…</Card>;
+  const [tab, setTab] = useState<ActionTab>("borrow");
+  const [asset, setAsset] = useState("BTC");
+  const [activity, setActivity] = useState<ActivityTab>("positions");
 
+  if (!bundle || !funds) return <p className="empty">Loading your Account…</p>;
+
+  const activeTriggers = triggers?.filter((t) => t.status === "active") ?? [];
   const journey = deriveJourney({
     position: bundle.position,
     funds,
-    triggerCount: triggers.data?.filter((t) => t.status === "active" || t.status === "executed").length ?? 0,
+    triggerCount: triggers?.filter((t) => t.status === "active" || t.status === "executed").length ?? 0,
   });
+  const tradingEnabled = funds.agent === "approved";
+  const positions = hl?.perp.positions ?? [];
+  const openOrders = hl?.openOrders ?? 0;
+  const count = (n: number) => (n > 0 ? <span className="ml-1.5 text-slate-soft">{n}</span> : null);
 
-  const next = journey.find((s) => s.state === "current");
+  const pickMarket = (coin: string) => {
+    setAsset(coin);
+    setTab("trade");
+  };
 
   return (
-    <div>
-      <PositionPanel position={bundle.position} market={bundle.market} />
-      <NextStepHint step={next} ids={["loan"]} />
-      <BorrowRepayPanel user={user} account={account} bundle={bundle} />
-      <NextStepHint step={next} ids={["bridge", "perp"]} />
-      <FundsPanel account={account} bundle={bundle} funds={funds} />
-      <NextStepHint step={next} ids={["agent"]} />
-      <AgentPanel account={account} coreActive={bundle.raw.coreActive} />
-      <TradePanel
-        user={user}
-        account={account}
-        tradingEnabled={funds.agent === "approved"}
-        perpFree={funds.perpFree}
-      />
-      <NextStepHint step={next} ids={["trigger"]} />
-      <TriggersPanel
-        user={user}
-        account={account}
-        tradingEnabled={funds.agent === "approved"}
-        perpFree={funds.perpFree}
-      />
-    </div>
+    <>
+      <Journey steps={journey} onTrade={() => setTab("trade")} />
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-[auto_auto_1fr] [&_.panel]:mb-0">
+        <div className="min-w-0 lg:col-start-1">
+          <PositionPanel position={bundle.position} market={bundle.market} hl={hl} perpFree={funds.perpFree} />
+        </div>
+
+        <div className="sticky-col min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-3">
+          <ActionPanel
+            user={user}
+            account={account}
+            bundle={bundle}
+            tab={tab}
+            onTab={setTab}
+            tradeBadge={positions.length}
+            trade={
+              <TradeTicket
+                user={user}
+                account={account}
+                coreActive={bundle.raw.coreActive}
+                funds={funds}
+                asset={asset}
+                onAsset={setAsset}
+              />
+            }
+          />
+        </div>
+
+        <div className="min-w-0 lg:col-start-1">
+          <Card className="panel-tight">
+            <Segmented
+              variant="tabs"
+              value={activity}
+              onChange={setActivity}
+              options={[
+                { value: "positions", label: <>Positions{count(positions.length)}</> },
+                { value: "orders", label: <>Orders{count(openOrders)}</> },
+                { value: "triggers", label: <>Triggers{count(activeTriggers.length)}</> },
+                { value: "history", label: "History" },
+              ]}
+            />
+            {activity === "positions" && (
+              <PositionsTable account={account} positions={positions} tradingEnabled={tradingEnabled} onSelect={pickMarket} />
+            )}
+            {activity === "orders" && <OpenOrders account={account} count={openOrders} tradingEnabled={tradingEnabled} />}
+            {activity === "triggers" && <TriggerList user={user} account={account} />}
+            {activity === "history" && <CommandHistory commands={commands} />}
+          </Card>
+        </div>
+
+        <div className="min-w-0 lg:col-start-1">
+          <FundsPanel account={account} bundle={bundle} funds={funds} />
+        </div>
+      </div>
+    </>
   );
 }
 
-/** Points at the panel below when it holds the user's next action, so no separate checklist is needed. */
-function NextStepHint({ step, ids }: { step?: { id: JourneyStepId; title: string; hint: string }; ids: JourneyStepId[] }) {
-  if (!step || !ids.includes(step.id)) return null;
+/** Steps after the loan happen in the Trade tab. */
+const ON_TRADE = new Set(["agent", "perp", "trigger"]);
+
+/** Compact progress through the setup path; disappears once everything is done. */
+function Journey({ steps, onTrade }: { steps: JourneyStep[]; onTrade: () => void }) {
+  const current = steps.find((s) => s.state === "current");
+  if (!current) return null;
   return (
-    <div className="-mt-3 mb-6">
-      <Notice>
-        <strong>Next: {step.title}.</strong> {step.hint}
-      </Notice>
-    </div>
+    <Card className="panel-tight !mb-6">
+      <ol className="stepper">
+        {steps.map((s, i) => (
+          <li key={s.id} className="step" data-state={s.state} aria-current={s.state === "current" ? "step" : undefined}>
+            <span className="step-num">{String(i + 1).padStart(2, "0")}</span>
+            {s.title}
+          </li>
+        ))}
+      </ol>
+      <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 text-sm">
+        <p className="min-w-0">
+          <span className="text-lime">Next · </span>
+          {current.title}. <span className="text-fog">{current.hint}</span>
+        </p>
+        {ON_TRADE.has(current.id) && (
+          <button type="button" className="link-btn text-xs uppercase tracking-[0.16em]" onClick={onTrade}>
+            Open Trade tab →
+          </button>
+        )}
+      </div>
+    </Card>
   );
 }

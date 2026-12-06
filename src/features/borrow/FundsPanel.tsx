@@ -1,10 +1,11 @@
-import { useActorRef, useSelector } from "@xstate/react";
+import { Token } from "@/components/Token";
+import { useSelector } from "@xstate/react";
 import { useMemo, useState } from "react";
 import type { Address } from "viem";
-import { AmountInput, Button, Card, List, Notice } from "@/components/ui";
+import { AmountInput, Button, Card, List, Notice, Segmented } from "@/components/ui";
 import { fromUnits } from "@/lib/decimal";
 import { USDC_DECIMALS } from "@/config/constants";
-import { CommandRunner } from "@/components/CommandRunner";
+import { CommandView } from "@/components/CommandRunner";
 import { TxFlowView } from "@/components/TxFlowView";
 import { transferRequest, validateTransfer } from "@/domain/command";
 import {
@@ -15,8 +16,10 @@ import {
   type MoveOption,
 } from "@/domain/funds";
 import { fmt, parseAmountInput } from "@/lib/decimal";
-import { fundsMoveMachine } from "@/machines/fundsMove.machine";
+import type { FundsMoveActor } from "@/machines/fundsMove.machine";
 import type { TxFlowActor } from "@/machines/txFlow.machine";
+import { refreshAll } from "@/lib/queryClient";
+import { moveKey, startMove, stopActor, useCommandFlow, useMoveFlow } from "@/store/flows";
 import { usePrices, useRefreshAll, useWallet, type AccountBundle } from "@/queries";
 import { isInFlight, movesOf, useTransitStore } from "@/store/transit";
 import { MOVE_LABELS } from "@/domain/moves";
@@ -41,63 +44,87 @@ export function FundsPanel({
   const moves = useMemo(() => movesOf(allMoves, account), [allMoves, account]);
   const dismiss = useTransitStore((s) => s.dismiss);
   const inFlight = moves.filter(isInFlight);
+  const move = useMoveFlow(account);
 
   return (
-    <Card title="Funds">
-      <p className="stat-label !mt-8 mb-2 block">{status.headline}</p>
-      <Notice>{status.detail}</Notice>
+    <Card title="Funds" id="funds">
+      <div className="mb-5">
+        <p className="text-sm">{status.headline}</p>
+        <Notice>{status.detail}</Notice>
+      </div>
 
-      <ul className="my-2">
-        {fundsBuckets(funds).map((b) => (
-          <li key={b.id} className="mb-1">
-            <strong>{fmt(b.amount, 6)} USDC</strong> · {b.label}
-            <br />
-            <span className="text-sm opacity-70">{b.note}</span>
-          </li>
-        ))}
-      </ul>
+      <table className="data-table">
+        <thead>
+          <tr>
+            <th>Location</th>
+            <th>Balance</th>
+          </tr>
+        </thead>
+        <tbody>
+          {fundsBuckets(funds).map((b) => (
+            <tr key={b.id}>
+              <td>
+                {b.label.startsWith("Hyperliquid") ? <Token symbol="Hyperliquid">{b.label}</Token> : b.label}
+                <span className="block text-xs text-slate-soft">{b.note}</span>
+              </td>
+              <td className="whitespace-nowrap">
+                <Token symbol="USDC">{fmt(b.amount, 2)} USDC</Token>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
 
       {inFlight.length > 0 && (
-        <div className="my-2">
-          <p className="stat-label !mt-8 mb-2 block">In transit</p>
+        <div className="mt-6">
+          <p className="stat-label mb-2">In transit</p>
           {inFlight.map((m) => (
-            <div key={m.id} className="text-sm mb-1">
-              {fmt(parseAmountInput(m.amount), 6)} USDC · {MOVE_LABELS[m.kind]} ·{" "}
-              {m.status === "delayed" ? "waiting for Hyperliquid" : "landing"}
-              {m.note && <span className="opacity-70"> – {m.note}</span>}{" "}
-              <Button onClick={() => dismiss(m.id)}>Dismiss</Button>
+            <div key={m.id} className="flex items-center justify-between gap-3 py-2 text-sm border-t border-line">
+              <span>
+                <span className="dot mr-2" />
+                {fmt(parseAmountInput(m.amount), 6)} USDC · {MOVE_LABELS[m.kind]} ·{" "}
+                <span className="text-fog">{m.status === "delayed" ? "waiting for Hyperliquid" : "landing"}</span>
+                {m.note && <span className="text-slate-soft"> – {m.note}</span>}
+              </span>
+              <Button className="chip" onClick={() => dismiss(m.id)}>Dismiss</Button>
             </div>
           ))}
         </div>
       )}
 
-      <p className="stat-label !mt-8 mb-2 block">Move funds yourself</p>
-      <Notice kind="info">
-        These are transactions you sign from your wallet against your Account; they never depend on the backend. Each hop
-        can take a minute to land on Hyperliquid.
-      </Notice>
-      {options.map((o) => (
-        <div key={o.kind} className="border-t py-2">
-          <div className="flex justify-between">
-            <span>{o.label}</span>
-            <Button disabled={!o.enabled || active !== null && active !== o.kind} onClick={() => setActive(active === o.kind ? null : o.kind)}>
-              {active === o.kind ? "Close" : "Move"}
-            </Button>
+      <div className="mt-8">
+        <p className="stat-label">Transfer</p>
+        <p className="mt-1 mb-3 text-xs text-slate-soft">
+          Signed from your wallet against your Account, never through the backend. Each hop can take a minute to land
+          on Hyperliquid. Spot ↔ perp transfers live in the Trade tab.
+        </p>
+        {move ? (
+          <MoveRun actor={move} onClose={() => stopActor(moveKey(account))} />
+        ) : (
+          options.map((o) => (
+          <div key={o.kind} className="py-3 border-t border-line">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm">
+                {o.label}
+                {!o.enabled && o.disabledReason && (
+                  <span className="block text-xs text-slate-soft">{o.disabledReason}</span>
+                )}
+              </span>
+              <Button
+                className="chip"
+                disabled={!o.enabled || (active !== null && active !== o.kind)}
+                onClick={() => setActive(active === o.kind ? null : o.kind)}
+              >
+                {active === o.kind ? "Close" : "Move"}
+              </Button>
+            </div>
+            {active === o.kind && (
+              <MoveForm key={o.kind} option={o} account={account} bundle={bundle} onDone={() => setActive(null)} />
+            )}
           </div>
-          {!o.enabled && o.disabledReason && <span className="text-sm opacity-70">{o.disabledReason}</span>}
-          {active === o.kind && (
-            <MoveForm
-              key={o.kind}
-              option={o}
-              account={account}
-              bundle={bundle}
-              onDone={() => setActive(null)}
-            />
-          )}
-        </div>
-      ))}
-
-      <AgentTransfers account={account} funds={funds} />
+        ))
+        )}
+      </div>
     </Card>
   );
 }
@@ -106,40 +133,58 @@ export function FundsPanel({
  * Spot <-> perp is done by the Account's agent (a contract can't sign Hyperliquid's usdClassTransfer). The backend does
  * spot -> perp automatically for bridged loan margin; these let the user do either direction on demand.
  */
-function AgentTransfers({ account, funds }: { account: Address; funds: FundsSnapshot }) {
+export function SpotPerpTransfer({ account, funds }: { account: Address; funds: FundsSnapshot }) {
   const refresh = useRefreshAll();
   const enabled = funds.agent === "approved";
   const { usdc: usdcPrice } = usePrices();
   const [direction, setDirection] = useState<"spot_to_perp" | "perp_to_spot">("spot_to_perp");
   const [text, setText] = useState("");
-  const [started, setStarted] = useState<ReturnType<typeof transferRequest> | null>(null);
+  const { flow: started, start: startTransfer, close: closeTransfer } = useCommandFlow(`transfer:${account}`);
 
   const max = direction === "spot_to_perp" ? funds.coreSpot : funds.perpFree;
   const { amount, error } = validateTransfer(text, max);
 
   return (
-    <div className="border-t mt-3 pt-2">
-      <p className="stat-label !mt-8 mb-2 block">Move between spot and perp (through your agent)</p>
+    <div>
       {!enabled && <Notice kind="warn">Enable trading first: only an approved agent can move funds between spot and perp.</Notice>}
       <fieldset disabled={!enabled || !!started}>
-        <select value={direction} onChange={(e) => { setDirection(e.target.value as typeof direction); setText(""); }}>
-          <option value="spot_to_perp">Spot to perp (available {fmt(funds.coreSpot, 6)} USDC)</option>
-          <option value="perp_to_spot">Perp to spot (free {fmt(funds.perpFree, 6)} USDC)</option>
-        </select>
-        <AmountInput label="Amount" unit="USDC" value={text} onChange={setText} max={max} price={usdcPrice} />
+        <Segmented
+          value={direction}
+          onChange={(d) => { setDirection(d); setText(""); }}
+          options={[
+            { value: "spot_to_perp", label: "Spot → Perp" },
+            { value: "perp_to_spot", label: "Perp → Spot" },
+          ]}
+        />
+        <AmountInput
+          label={direction === "spot_to_perp" ? `Available ${fmt(funds.coreSpot, 2)} in spot` : `Free ${fmt(funds.perpFree, 2)} in perp`}
+          unit="USDC"
+          value={text}
+          onChange={setText}
+          max={max}
+          price={usdcPrice}
+        />
         {error && <Notice kind="error">{error}</Notice>}
       </fieldset>
       {started ? (
-        <CommandRunner
-          account={account}
-          request={started}
-          label={direction === "spot_to_perp" ? "Spot to perp" : "Perp to spot"}
-          onSettled={() => void refresh()}
-          onClose={() => { setStarted(null); setText(""); }}
+        <CommandView
+          actor={started}
+          onClose={() => {
+            closeTransfer();
+            setText("");
+          }}
         />
       ) : (
-        <Button className="btn-primary" disabled={!enabled || !amount || !!error || amount.lte(0)} onClick={() => amount && setStarted(transferRequest(direction, amount))}>
-          Move
+        <Button className="btn-primary btn-block" disabled={!enabled || !amount || !!error || amount.lte(0)} onClick={() =>
+            amount &&
+            startTransfer({
+              account,
+              request: transferRequest(direction, amount),
+              label: direction === "spot_to_perp" ? "Spot to perp" : "Perp to spot",
+              onSettled: () => void refresh(),
+            })
+          }>
+          Transfer
         </Button>
       )}
     </div>
@@ -158,7 +203,6 @@ function MoveForm({
   onDone: () => void;
 }) {
   const [text, setText] = useState("");
-  const [started, setStarted] = useState(false);
   const amount = parseAmountInput(text);
   // The Account's owner is the connected wallet.
   const walletRaw = useWallet(bundle.raw?.owner, account).data;
@@ -173,10 +217,10 @@ function MoveForm({
   if (option.kind === "depositToSpot" && amount && amount.lte(1)) {
     errors.push("The first bridge must be more than the 1 USDC activation fee");
   }
-  const canStart = !!amount && amount.gt(0) && errors.length === 0 && !started;
+  const canStart = !!amount && amount.gt(0) && errors.length === 0;
 
   return (
-    <div className="mt-2">
+    <div className="mt-3">
       <List kind="info" items={option.notes} />
       {option.kind === "depositToSpot" && amount && amount.gt(1) && (
         <Notice kind="warn">{fmt(amount.minus(1), 6)} USDC will arrive after the 1 USDC activation fee.</Notice>
@@ -189,35 +233,25 @@ function MoveForm({
         max={option.max}
         price={usdcPrice}
         balance={fromWallet && walletRaw ? fromUnits(walletRaw.usdc, USDC_DECIMALS) : undefined}
-        disabled={started}
       />
       <List kind="error" items={errors} />
-      {started && amount ? (
-        <MoveRun addrs={bundle.protocol} account={account} kind={option.kind} amount={amount.toFixed()} onClose={onDone} />
-      ) : (
-        <Button className="btn-primary" disabled={!canStart} onClick={() => setStarted(true)}>
-          {MOVE_LABELS[option.kind]}
-        </Button>
-      )}
+      <Button
+        className="btn-primary btn-block"
+        disabled={!canStart}
+        onClick={() => {
+          if (!amount) return;
+          startMove(account, { addrs: bundle.protocol, account, kind: option.kind, amount: amount.toFixed() }, () => void refreshAll());
+          onDone();
+        }}
+      >
+        {MOVE_LABELS[option.kind]}
+      </Button>
     </div>
   );
 }
 
-function MoveRun({
-  addrs,
-  account,
-  kind,
-  amount,
-  onClose,
-}: {
-  addrs: AccountBundle["protocol"];
-  account: Address;
-  kind: MoveOption["kind"];
-  amount: string;
-  onClose: () => void;
-}) {
+function MoveRun({ actor, onClose }: { actor: FundsMoveActor; onClose: () => void }) {
   const refresh = useRefreshAll();
-  const actor = useActorRef(fundsMoveMachine, { input: { addrs, account, kind, amount } });
   const snap = useSelector(actor, (s) => s);
   const tx = snap.children.moveTx as TxFlowActor | undefined;
 
@@ -226,13 +260,13 @@ function MoveRun({
     onClose();
   };
 
-  if (snap.matches("snapshotting")) return <Notice>Reading balances…</Notice>;
+  if (snap.matches("snapshotting")) return <div className="flow"><Notice>Reading balances…</Notice></div>;
   if (snap.matches("submitting") && tx) return <TxFlowView actor={tx} />;
   if (snap.matches("landing"))
-    return <Notice>Transaction confirmed. Waiting for the funds to show up on their destination…</Notice>;
+    return <div className="flow"><Notice>Transaction confirmed. Waiting for the funds to show up on their destination…</Notice></div>;
   if (snap.matches("delayed"))
     return (
-      <div>
+      <div className="flow">
         <Notice kind="warn">
           The transaction confirmed but the funds haven't shown up yet. They are in transit, not lost, and are tracked
           under "In transit".
@@ -245,7 +279,7 @@ function MoveRun({
     );
   if (snap.matches("failed"))
     return (
-      <div>
+      <div className="flow">
         <Notice kind="error">{snap.context.error}</Notice>
         <div className="flex gap-2">
           <Button onClick={() => actor.send({ type: "RETRY" })}>Retry</Button>
@@ -255,13 +289,13 @@ function MoveRun({
     );
   if (snap.matches("landed"))
     return (
-      <div>
+      <div className="flow">
         <Notice kind="ok">Funds arrived.</Notice>
         <Button onClick={refreshAndClose}>Done</Button>
       </div>
     );
   return (
-    <div>
+    <div className="flow">
       <Notice>Cancelled.</Notice>
       <Button onClick={onClose}>Close</Button>
     </div>

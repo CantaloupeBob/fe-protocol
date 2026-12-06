@@ -70,7 +70,7 @@ export function checkBorrow(draft: BorrowDraft, ctx: BorrowContext): BorrowCheck
   if (draft.borrow.decimalPlaces() > USDC_DECIMALS || draft.margin.decimalPlaces() > USDC_DECIMALS) {
     errors.push(`USDC has ${USDC_DECIMALS} decimals.`);
   }
-  if (draft.depositCol.gt(ctx.walletBtc)) errors.push("Not enough mBTC in your wallet. Use the faucet.");
+  if (draft.depositCol.gt(ctx.walletBtc)) errors.push("Not enough WBTC in your wallet. Use the faucet.");
   if (draft.margin.gt(0) && draft.margin.lt(MIN_MARGIN_USDC)) errors.push(`The amount sent to Hyperliquid must be at least ${MIN_MARGIN_USDC} USDC (or 0 to skip it).`);
   if (draft.margin.gt(draft.borrow)) errors.push("The part sent to Hyperliquid can't exceed the amount borrowed.");
   if (hasBorrow) {
@@ -204,7 +204,7 @@ export function planDepositBorrow(
   if (col > 0n && btcAllowance < col) {
     steps.push({
       id: "approve-btc",
-      label: "Approve mBTC for your Account",
+      label: "Approve WBTC for your Account",
       call: { address: base.btc, abi: erc20Abi, functionName: "approve", args: [base.account, col] },
     });
   }

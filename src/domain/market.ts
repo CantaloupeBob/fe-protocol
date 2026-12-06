@@ -1,6 +1,6 @@
 import { BPS, ORACLE_PRICE_DECIMALS, RAY_DECIMALS, USDC_DECIMALS } from "@/config/constants";
-import { D, dec, fromUnits, ZERO, type Dec } from "@/lib/decimal";
-import type { LenderRaw, MarketRaw } from "@/services/chain/market";
+import { D, dec, fromUnits, toApy, ZERO, type Dec } from "@/lib/decimal";
+import type { LenderRaw, MarketRaw, RateModelRaw } from "@/services/chain/market";
 
 /** Caps of type(uint256).max mean "no cap". Anything above 2^128 is treated that way. */
 const UNLIMITED = 2n ** 128n;
@@ -16,6 +16,9 @@ export interface MarketView {
   borrowApr: Dec;
   /** Annual, 0..1. Lenders earn the borrow interest pro rata (there is no protocol fee in the contracts). */
   supplyApr: Dec;
+  /** Same rates, compounded: what a lender actually earns or a borrower actually pays over a year. */
+  borrowApy: Dec;
+  supplyApy: Dec;
   /** 0..1 */
   ltv: Dec;
   liquidationThreshold: Dec;
@@ -32,13 +35,16 @@ const cap = (v: bigint) => (v >= UNLIMITED ? null : usdc(v));
 export function toMarketView(raw: MarketRaw): MarketView {
   const utilization = ray(raw.utilization);
   const borrowApr = ray(raw.borrowRate);
+  const supplyRate = supplyApr(borrowApr, utilization);
   return {
     totalSupplied: usdc(raw.totalAssets),
     totalBorrowed: usdc(raw.totalDebt),
     available: usdc(raw.availableAssets),
     utilization,
     borrowApr,
-    supplyApr: supplyApr(borrowApr, utilization),
+    supplyApr: supplyRate,
+    borrowApy: toApy(borrowApr),
+    supplyApy: toApy(supplyRate),
     ltv: bps(raw.ltv),
     liquidationThreshold: bps(raw.liquidationThreshold),
     liquidationBonus: bps(raw.liquidationBonus),
@@ -91,3 +97,34 @@ export const usdValue = (amount: Dec, price: bigint): Dec =>
   amount.mul(fromUnits(price, ORACLE_PRICE_DECIMALS));
 
 export { ZERO };
+
+/** Rate curve parameters as 0..1 ratios (annual rates, except `optimal` which is a utilization). */
+export interface RateModel {
+  strategy: string;
+  baseRate: Dec;
+  slope1: Dec;
+  slope2: Dec;
+  optimal: Dec;
+}
+
+export const toRateModel = (raw: RateModelRaw): RateModel => ({
+  strategy: raw.strategy,
+  baseRate: ray(raw.baseRate),
+  slope1: ray(raw.slope1),
+  slope2: ray(raw.slope2),
+  optimal: ray(raw.optimalUsage),
+});
+
+/**
+ * The strategy's piecewise curve: base + slope1 * u / optimal up to the kink, then slope2 ramps over what's left.
+ * Mirrors InterestRateStrategy.calculateBorrowRate (checked against the deployed contract).
+ */
+export function borrowRateAt(m: RateModel, utilization: number): number {
+  const u = Math.min(Math.max(utilization, 0), 1);
+  const optimal = m.optimal.toNumber();
+  const base = m.baseRate.toNumber();
+  const s1 = m.slope1.toNumber();
+  const s2 = m.slope2.toNumber();
+  if (optimal <= 0 || u <= optimal) return base + (optimal > 0 ? (s1 * u) / optimal : 0);
+  return base + s1 + (optimal < 1 ? (s2 * (u - optimal)) / (1 - optimal) : 0);
+}

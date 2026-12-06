@@ -3,13 +3,13 @@ import { useCallback, useEffect, useMemo } from "react";
 import type { Address } from "viem";
 import { POLL } from "@/config/constants";
 import { buildFundsSnapshot, type FundsSnapshot } from "@/domain/funds";
-import { toLenderView, toMarketView } from "@/domain/market";
+import { toLenderView, toMarketView, toRateModel } from "@/domain/market";
 import type { MarketView } from "@/domain/market";
 import { toPositionView, type PositionView } from "@/domain/position";
 import { getAgent, listCommands, listTriggers, type AgentWithApproval, type CommandDto, type TriggerDto } from "@/services/api/resources";
 import { readAccount, readWallet, type AccountRaw, type WalletRaw } from "@/services/chain/account";
 import { readOwnerAccounts } from "@/services/chain/accounts";
-import { readLender, readMarket, readPrices } from "@/services/chain/market";
+import { readLender, readMarket, readPrices, readRateModel } from "@/services/chain/market";
 import { loadProtocolAddresses, type ProtocolAddresses } from "@/services/chain/protocol";
 import { readHlState, readMids, readPerpMarkets, type HlState, type PerpMarket } from "@/services/hl/info";
 import { D, fromUnits, type Dec } from "@/lib/decimal";
@@ -31,7 +31,19 @@ export function useMarket() {
   });
 }
 
-/** USD price per whole token. USDC falls back to $1 if the oracle can't answer; mBTC has no fallback. */
+/** Interest rate curve parameters. They only change when the owner edits the strategy, so read them rarely. */
+export function useRateModel() {
+  const protocol = useProtocol();
+  return useQuery({
+    queryKey: qk.rateModel,
+    queryFn: () => readRateModel(protocol.data!),
+    select: toRateModel,
+    enabled: !!protocol.data,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** USD price per whole token. USDC falls back to $1 if the oracle can't answer; WBTC has no fallback. */
 export function usePrices(): { usdc: Dec; btc: Dec | null } {
   const protocol = useProtocol();
   const q = useQuery({

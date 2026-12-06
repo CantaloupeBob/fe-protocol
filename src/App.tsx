@@ -1,5 +1,5 @@
 import { LocationProvider, Redirect, Router } from "@gatsbyjs/reach-router";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { WagmiProvider } from "wagmi";
 import { Layout } from "@/components/Layout";
 import { Toaster } from "@/components/Toaster";
@@ -9,18 +9,7 @@ import { wagmiConfig } from "@/config/wagmi";
 import { BorrowPage } from "@/features/borrow/BorrowPage";
 import { FaucetPage } from "@/features/faucet/FaucetPage";
 import { LendPage } from "@/features/lend/LendPage";
-import { ApiError } from "@/lib/errors";
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 5_000,
-      refetchOnWindowFocus: true,
-      // Don't hammer on errors the user has to fix (bad request, auth), do retry transient ones.
-      retry: (count, error) => !(error instanceof ApiError && error.status >= 400 && error.status < 500) && count < 2,
-    },
-  },
-});
+import { queryClient } from "@/lib/queryClient";
 
 export function App() {
   const missing = missingEnv();
@@ -45,6 +34,7 @@ export function App() {
               <Redirect from="/" to="/lend" noThrow />
               <LendPage path="/lend" />
               <BorrowPage path="/borrow" />
+              <Redirect from="/trade" to="/borrow" noThrow />
               <FaucetPage path="/faucet" />
             </Router>
           </Layout>

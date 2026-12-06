@@ -82,7 +82,7 @@ describe("checkBorrow", () => {
 
   it("requires the wallet to hold the collateral", () => {
     const r = checkBorrow({ depositCol: dec("2"), borrow: dec("0"), margin: dec("0") }, ctx());
-    expect(r.errors.join(" ")).toMatch(/Not enough mBTC/);
+    expect(r.errors.join(" ")).toMatch(/Not enough WBTC/);
   });
 });
 

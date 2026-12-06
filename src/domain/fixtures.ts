@@ -9,6 +9,8 @@ export const market = (over: Partial<MarketView> = {}): MarketView => ({
   utilization: dec("0.2"),
   borrowApr: dec("0.05"),
   supplyApr: dec("0.01"),
+  borrowApy: dec("0.0513"),
+  supplyApy: dec("0.01005"),
   ltv: dec("0.75"),
   liquidationThreshold: dec("0.8"),
   liquidationBonus: dec("0.05"),

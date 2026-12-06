@@ -43,6 +43,11 @@ describe("App smoke test", () => {
     expect(screen.getByText(/Connect your wallet to borrow/)).toBeTruthy();
   });
 
+  it("sends the old /trade URL to Borrow", async () => {
+    await renderApp("/trade");
+    await waitFor(() => expect(window.location.pathname).toBe("/borrow"));
+  });
+
   it("asks for a wallet on the Faucet tab", async () => {
     await renderApp("/faucet");
     expect(screen.getByText(/Connect your wallet to request test BTC/)).toBeTruthy();

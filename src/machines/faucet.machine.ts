@@ -42,12 +42,12 @@ export const faucetMachine = setup({
   actions: {
     toastConfirming: ({ context }) =>
       toast.pending(context.toastId, {
-        title: "Request mBTC",
+        title: "Request WBTC",
         message: "Mint sent. Waiting for confirmation…",
       }),
     toastDripped: ({ context }) =>
       toast.success(context.toastId, {
-        title: `Received ${context.result?.amount ?? ""} mBTC`.replace("  ", " "),
+        title: `Received ${context.result?.amount ?? ""} WBTC`.replace("  ", " "),
       }),
     toastUnconfirmed: ({ context }) =>
       toast.error(context.toastId, {
@@ -66,7 +66,7 @@ export const faucetMachine = setup({
         id: "drip",
         src: "drip",
         input: ({ context }) => ({
-          label: "Request mBTC",
+          label: "Request WBTC",
           toastId: context.toastId,
           announceSuccess: false,
           spec: {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { D, dec, fmt, fmtApr, fromUnits, parseAmountInput, toApiDecimal, toUnits } from "./decimal";
+import { D, dec, fmt, fmtApr, fromUnits, parseAmountInput, sanitizeNumeric, toApiDecimal, toUnits } from "./decimal";
 
 describe("decimal helpers", () => {
   it("converts on-chain units without floating point error", () => {
@@ -48,5 +48,14 @@ describe("decimal helpers", () => {
     expect(fmtApr(dec("0"))).toBe("0%");
     expect(fmtApr(dec("0.00001"))).toBe("<0.01%");
     expect(fmtApr(dec("0.05"))).toBe("5%");
+  });
+});
+
+describe("sanitizeNumeric", () => {
+  it("drops letters and extra points but keeps decimals", () => {
+    expect(sanitizeNumeric("12a3.4.5e")).toBe("123.45");
+    expect(sanitizeNumeric("1,5")).toBe("1.5");
+    expect(sanitizeNumeric("1,000.5")).toBe("1000.5");
+    expect(sanitizeNumeric("-abc")).toBe("");
   });
 });

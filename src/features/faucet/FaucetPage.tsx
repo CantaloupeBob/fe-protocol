@@ -1,54 +1,75 @@
-import { useActorRef, useSelector } from "@xstate/react";
+import { Token } from "@/components/Token";
+import { useSelector } from "@xstate/react";
+import { refreshAll } from "@/lib/queryClient";
+import { usePersistentActor } from "@/store/flows";
 import { useAccount } from "wagmi";
 import { SignedRequestView } from "@/components/SignedRequestView";
-import { Button, Card, Notice, Stat, tokenValue } from "@/components/ui";
+import { Link } from "@gatsbyjs/reach-router";
+import { ConnectButton } from "@/components/ConnectButton";
+import { Button, Card, Notice, PageHeader, Stat } from "@/components/ui";
 import { BTC_DECIMALS } from "@/config/constants";
-import { fromUnits } from "@/lib/decimal";
+import { fmt, fmtUsd, fromUnits } from "@/lib/decimal";
 import { faucetMachine } from "@/machines/faucet.machine";
 import type { SignedRequestActor } from "@/machines/signedRequest.machine";
-import { usePrices, useRefreshAll, useWallet } from "@/queries";
-import { useEffect } from "react";
+import { usePrices, useWallet } from "@/queries";
 
 export function FaucetPage(_props: { path?: string }) {
   const { address } = useAccount();
-  if (!address) {
-    return (
-      <Card title="mBTC faucet">
-        <Notice>Connect your wallet to request test BTC.</Notice>
-      </Card>
-    );
-  }
-  return <Faucet key={address} address={address} />;
+  return (
+    <>
+      <PageHeader title="Faucet" subtitle="Test collateral for the testnet deployment." />
+      <div className="max-w-md mx-auto">
+        {address ? (
+          <Faucet key={address} address={address} />
+        ) : (
+          <Card className="text-center">
+            <p className="text-sm text-ivory-dim">Connect your wallet to request test BTC.</p>
+            <div className="mt-6 flex justify-center">
+              <ConnectButton />
+            </div>
+          </Card>
+        )}
+      </div>
+    </>
+  );
 }
 
 function Faucet({ address }: { address: `0x${string}` }) {
-  const refresh = useRefreshAll();
   const wallet = useWallet(address, undefined).data;
   const { btc: btcPrice } = usePrices();
-  const actor = useActorRef(faucetMachine, { input: { address } });
+  const actor = usePersistentActor(`faucet:${address}`, faucetMachine, () => ({ address }), {
+    keepAlive: (snap) => snap.matches("requesting") || snap.matches("confirming"),
+    onSnapshot: (snap) => {
+      if (snap.matches("dripped") || snap.matches("unconfirmed")) void refreshAll();
+    },
+  });
   const snap = useSelector(actor, (s) => s);
   const child = snap.children.drip as SignedRequestActor | undefined;
 
-  useEffect(() => {
-    if (snap.matches("dripped") || snap.matches("unconfirmed")) void refresh();
-  }, [snap, refresh]);
+  const btc = wallet ? fromUnits(wallet.btc, BTC_DECIMALS) : null;
+  const busy = snap.matches("requesting") || snap.matches("confirming");
 
   return (
-    <Card title="mBTC faucet">
-      <p className="mb-2 text-sm">
-        mBTC is a mock BTC token used as collateral on testnet. It can only be minted by the protocol admin, so this asks
-        the API to mint some to your wallet. There's no limit on how often you can request it.
-      </p>
-      <Stat label="Your mBTC" value={wallet ? tokenValue(fromUnits(wallet.btc, BTC_DECIMALS), "mBTC", btcPrice, 8) : "…"} />
+    <Card title={<Token symbol="WBTC">WBTC faucet</Token>}>
+      <Stat
+        hero
+        label="Your WBTC"
+        value={btc ? fmt(btc, 8) : "…"}
+        hint={btc && btcPrice ? fmtUsd(btc.mul(btcPrice)) : undefined}
+      />
 
-      {(snap.matches("idle") || snap.matches("dripped") || snap.matches("unconfirmed")) && (
-        <Button onClick={() => actor.send({ type: "DRIP" })}>Request mBTC</Button>
+      {snap.matches("requesting") && child && <SignedRequestView actor={child} label="Request WBTC" />}
+      {snap.matches("confirming") && (
+        <div className="flow">
+          <Notice>Mint transaction sent. Waiting for confirmation…</Notice>
+        </div>
       )}
-      {snap.matches("requesting") && child && <SignedRequestView actor={child} label="Request mBTC" />}
-      {snap.matches("confirming") && <Notice>Mint transaction sent. Waiting for confirmation…</Notice>}
       {snap.matches("dripped") && (
         <Notice kind="ok">
-          Received {snap.context.result?.amount} mBTC. Request more any time.
+          Received {snap.context.result?.amount} WBTC.{" "}
+          <Link to="/borrow" className="text-lime">
+            Use it as collateral →
+          </Link>
         </Notice>
       )}
       {snap.matches("unconfirmed") && (
@@ -57,6 +78,17 @@ function Faucet({ address }: { address: `0x${string}` }) {
           when it lands.
         </Notice>
       )}
+
+      {!busy && (
+        <Button className="btn-primary btn-block mt-6" onClick={() => actor.send({ type: "DRIP" })}>
+          Request WBTC
+        </Button>
+      )}
+
+      <p className="mt-6 text-xs text-slate-soft">
+        WBTC is a mock BTC token used as collateral on testnet. Only the protocol admin can mint it, so this asks the API
+        to mint some to your wallet. There's no limit on how often you can request it.
+      </p>
     </Card>
   );
 }

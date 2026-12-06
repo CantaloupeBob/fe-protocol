@@ -1,5 +1,5 @@
 import type { Address } from "viem";
-import { creditorAbi, erc20Abi, oracleAbi } from "@/abi";
+import { creditorAbi, erc20Abi, oracleAbi, rateStrategyAbi } from "@/abi";
 import { publicClient } from "./client";
 import type { ProtocolAddresses } from "./protocol";
 
@@ -108,4 +108,30 @@ export async function readPrices(addrs: ProtocolAddresses): Promise<PricesRaw> {
       .catch(() => null);
   const [usdc, btc] = await Promise.all([price(addrs.usdc), price(addrs.mockBtc)]);
   return { usdc, btc };
+}
+
+/** The kinked rate curve parameters, all ray (1e27) scaled. */
+export interface RateModelRaw {
+  strategy: Address;
+  baseRate: bigint;
+  slope1: bigint;
+  slope2: bigint;
+  optimalUsage: bigint;
+}
+
+export async function readRateModel(addrs: ProtocolAddresses): Promise<RateModelRaw> {
+  const strategy = await publicClient.readContract({
+    address: addrs.creditor,
+    abi: creditorAbi,
+    functionName: "interestRateStrategy",
+  });
+  const read = (functionName: "baseRate" | "rateSlope1" | "rateSlope2" | "optimalUsageRatio") =>
+    publicClient.readContract({ address: strategy, abi: rateStrategyAbi, functionName });
+  const [baseRate, slope1, slope2, optimalUsage] = await Promise.all([
+    read("baseRate"),
+    read("rateSlope1"),
+    read("rateSlope2"),
+    read("optimalUsageRatio"),
+  ]);
+  return { strategy, baseRate, slope1, slope2, optimalUsage };
 }

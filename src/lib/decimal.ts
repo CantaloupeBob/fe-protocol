@@ -64,6 +64,19 @@ export const fmtUsd = (value: Dec | null | undefined, dp = 2): string =>
 export const fmtPct = (ratio: Dec | null | undefined, dp = 2): string =>
   ratio ? `${fmt(ratio.mul(100), dp)}%` : "-";
 
+/**
+ * Strips everything but digits and one decimal point, for number inputs. A lone comma is a decimal comma;
+ * commas next to a point are thousands separators (pasted "1,000.5").
+ */
+export function sanitizeNumeric(raw: string): string {
+  const s = (raw.includes(".") ? raw.replace(/,/g, "") : raw.replace(",", ".")).replace(/[^0-9.]/g, "");
+  const i = s.indexOf(".");
+  return i === -1 ? s : s.slice(0, i + 1) + s.slice(i + 1).replace(/\./g, "");
+}
+
+/** Annual percentage yield from a nominal annual rate, compounded continuously (the pool accrues every second). */
+export const toApy = (apr: Dec): Dec => D.exp(apr).minus(1);
+
 /** A rate that is non-zero but too small to show at 2 dp reads "<0.01%" rather than a misleading "0%". */
 export function fmtApr(ratio: Dec | null | undefined): string {
   if (!ratio) return "-";

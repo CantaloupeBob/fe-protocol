@@ -4,6 +4,7 @@ import type { Address } from "viem";
 export const qk = {
   protocol: ["protocol"] as const,
   market: ["market"] as const,
+  rateModel: ["rateModel"] as const,
   lender: (user?: Address) => ["lender", user] as const,
   ownerAccounts: (owner?: Address) => ["ownerAccounts", owner] as const,
   account: (account?: Address) => ["account", account] as const,

@@ -11,7 +11,7 @@ export function SignedRequestView({ actor, label }: { actor: SignedRequestActor;
   const err = snap.context.error;
 
   return (
-    <div>
+    <div className="flow">
       <p>
         <strong>{label}: </strong>
         {describeSignedRequest(snap)}
