@@ -28,7 +28,7 @@ interface Props {
 
 export type ActionTab = "borrow" | "repay" | "trade";
 
-/** The sticky action card: borrow, repay, or trade (the order ticket is passed in as `trade`). */
+/** The sticky action card: borrow, repay, or protection (the trigger ticket ticket is passed in as `trade`). */
 export function ActionPanel({
   tab,
   onTab,
@@ -49,7 +49,7 @@ export function ActionPanel({
             value: "trade",
             label: (
               <>
-                Trade
+                Protection
                 {tradeBadge ? <span className="ml-1.5 text-lime">{tradeBadge}</span> : null}
               </>
             ),

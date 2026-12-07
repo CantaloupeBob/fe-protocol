@@ -39,6 +39,7 @@
     background:
       radial-gradient(1100px 600px at 80% -10%, rgb(93 107 130 / 0.28), transparent 70%),
       radial-gradient(900px 500px at 0% 10%, rgb(201 191 174 / 0.07), transparent 70%),
+      repeating-linear-gradient(0deg, rgb(236 230 218 / 0.018) 0 1px, transparent 1px 4px),
       linear-gradient(180deg, #1b1f27 0%, #171a21 100%);
     background-attachment: fixed;
     -webkit-font-smoothing: antialiased;
@@ -188,11 +189,68 @@
     box-shadow: 0 1px 0 rgb(236 230 218 / 0.04) inset, 0 12px 32px -20px rgb(0 0 0 / 0.6);
     backdrop-filter: blur(6px);
   }
+  /* Crop-mark corners: a drafting-table frame on every card. */
+  .panel::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    pointer-events: none;
+    --tick: rgb(236 230 218 / 0.32);
+    background:
+      linear-gradient(var(--tick), var(--tick)) left top / 9px 1px,
+      linear-gradient(var(--tick), var(--tick)) left top / 1px 9px,
+      linear-gradient(var(--tick), var(--tick)) right top / 9px 1px,
+      linear-gradient(var(--tick), var(--tick)) right top / 1px 9px,
+      linear-gradient(var(--tick), var(--tick)) left bottom / 9px 1px,
+      linear-gradient(var(--tick), var(--tick)) left bottom / 1px 9px,
+      linear-gradient(var(--tick), var(--tick)) right bottom / 9px 1px,
+      linear-gradient(var(--tick), var(--tick)) right bottom / 1px 9px;
+    background-repeat: no-repeat;
+  }
+
+  /* Fixed decorative layer behind the app: ridge horizon + page rails. */
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .backdrop-ridge {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: min(46vh, 440px);
+    mask-image: linear-gradient(to top, #000 55%, transparent);
+  }
+  .backdrop-mark line {
+    stroke: rgb(197 217 106 / 0.55);
+    stroke-width: 1;
+  }
+  .backdrop-mark text {
+    fill: rgb(154 164 178 / 0.7);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+  }
+  .backdrop-rails {
+    position: absolute;
+    inset: 0 0 0 50%;
+    width: min(100%, 88rem);
+    translate: -50% 0;
+    border-inline: 1px solid rgb(236 230 218 / 0.05);
+    background:
+      repeating-linear-gradient(to bottom, rgb(236 230 218 / 0.14) 0 1px, transparent 1px 96px) left / 5px 100% no-repeat,
+      repeating-linear-gradient(to bottom, rgb(236 230 218 / 0.14) 0 1px, transparent 1px 96px) right / 5px 100% no-repeat;
+  }
+
   .eyebrow {
     margin-bottom: 1.25rem;
-    font-size: 0.7rem;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
     font-weight: 400;
-    letter-spacing: 0.22em;
+    letter-spacing: 0.2em;
     text-transform: uppercase;
     color: var(--color-fog);
   }
@@ -209,8 +267,9 @@
     border-bottom: 1px solid var(--color-line);
   }
   .stat-label {
-    font-size: 0.68rem;
-    letter-spacing: 0.16em;
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--color-fog);
   }
@@ -294,7 +353,7 @@
     border-left: 1px solid var(--color-line);
   }
   .metrics .stat-value {
-    overflow-wrap: anywhere;
+    white-space: nowrap;
   }
 
   /* keep scroll position when content swaps (tabs); stop the page jumping under the cursor */
@@ -502,8 +561,9 @@
     justify-content: space-between;
     gap: 0.75rem;
     margin-bottom: 0.4rem;
-    font-size: 0.68rem;
-    letter-spacing: 0.14em;
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--color-fog);
   }

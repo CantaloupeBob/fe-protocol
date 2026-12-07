@@ -36,7 +36,7 @@ export interface TriggerDraft {
 
 export const emptyTriggerDraft = (asset = "BTC"): TriggerDraft => ({
   asset,
-  isLong: true,
+  isLong: false,
   sizeUsdc: "",
   sizeBase: "",
   sizeMode: "usdc",
@@ -78,11 +78,11 @@ export interface TriggerValidation {
 /** Percent -> whole basis points; seconds -> whole ms. null when not a number. */
 export function moveBpsOf(pct: string): number | null {
   const n = parseAmountInput(pct);
-  return n ? Math.round(n.mul(100).toNumber()) : null;
+  return n ? n.mul(100).toDecimalPlaces(0, 4).toNumber() : null;
 }
 export function windowMsOf(sec: string): number | null {
   const n = parseAmountInput(sec);
-  return n ? Math.round(n.mul(1000).toNumber()) : null;
+  return n ? n.mul(1000).toDecimalPlaces(0, 4).toNumber() : null;
 }
 
 const isIntegerString = (s: string) => /^\d+$/.test(s.trim());
@@ -216,7 +216,7 @@ export function toCreateTriggerBody(d: TriggerDraft, accountAddress: Address): C
   return {
     accountAddress,
     asset: d.asset,
-    isLong: d.isLong,
+    isLong: false, // protection only ever hedges with a short
     ...(d.sizeMode === "units" ? { sizeBase: toApiDecimal(d.sizeBase) } : { sizeUsdc: toApiDecimal(d.sizeUsdc) }),
     leverage: Number(d.leverage),
     marginMode: d.marginMode,

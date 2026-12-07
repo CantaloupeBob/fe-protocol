@@ -105,7 +105,7 @@ export function fundsBuckets(s: FundsSnapshot): FundsBucket[] {
       amount: s.corePerp,
       note:
         s.perpMarginUsed.gt(0)
-          ? `${s.perpMarginUsed.toDecimalPlaces(2).toFixed()} USDC is locked as margin for positions/orders.`
+          ? `${s.perpMarginUsed.toDecimalPlaces(2, 0).toFixed()} USDC is locked as margin for positions/orders.`
           : "Trading balance. Triggers use this.",
     },
   ];

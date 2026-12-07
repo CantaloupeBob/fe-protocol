@@ -27,10 +27,11 @@ export function App() {
   return (
     <WagmiProvider config={wagmiConfig}>
       <QueryClientProvider client={queryClient}>
-        {/* LocationProvider lets the nav <Link>s (outside <Router primary={false}>) know the current location. */}
+        {/* LocationProvider lets the nav <Link>s (outside the Router) know the current location.
+            primary={false}: the default focuses the route on every navigation, which scrolls the header out of view. */}
         <LocationProvider>
           <Layout>
-            <Router>
+            <Router primary={false}>
               <Redirect from="/" to="/lend" noThrow />
               <LendPage path="/lend" />
               <BorrowPage path="/borrow" />

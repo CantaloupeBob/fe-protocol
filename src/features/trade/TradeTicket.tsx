@@ -11,7 +11,7 @@ import { TriggerOrderForm } from "./TriggerOrderForm";
 /** Collateral is BTC, so BTC-PERP is the only market traded. */
 const ASSET = "BTC";
 
-/** The trigger-order ticket, shown as the "Trade" tab of the Borrow action card. */
+/** The trigger-order ticket, shown as the "Protection" tab of the Borrow action card. */
 export function TradeTicket({
   user,
   account,
@@ -34,8 +34,16 @@ export function TradeTicket({
     <div>
       <p className="stat-label mb-3">
         <Token symbol="Hyperliquid" size={14}>
-          Hyperliquid perpetuals
+          Hedge market
         </Token>
+        <span
+          className="ml-2 cursor-help normal-case"
+          tabIndex={0}
+          aria-label="About protection"
+          title="Protect your loan from liquidation. Set a trigger that opens a short hedge on Hyperliquid when BTC falls or moves fast, so losses on your collateral are offset. Only free perp margin can fund it."
+        >
+          ⓘ
+        </span>
       </p>
       <div className="flex items-center justify-between gap-4">
         <p className="text-sm uppercase tracking-[0.12em]">{ASSET}-PERP</p>

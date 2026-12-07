@@ -192,7 +192,7 @@ export function TriggerOrderForm({ user, account, asset, tradingEnabled, perpFre
       </fieldset>
 
       <Overview title="When it fires">
-        <Row label="Margin needed" value={live.marginRequired ? `≈ ${fmt(live.marginRequired, 2)} USDC` : "-"} />
+        <Row label="Margin needed" value={live.marginRequired ? `≈ ${fmt(live.marginRequired, 2, 0)} USDC` : "-"} />
         <Row label="Free margin now" value={`${fmt(perpFree, 2)} USDC`} />
       </Overview>
       <List kind="warn" items={snap.context.warnings.length ? snap.context.warnings : live.warnings} />

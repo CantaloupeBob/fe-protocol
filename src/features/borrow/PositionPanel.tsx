@@ -1,7 +1,7 @@
 import { Token } from "@/components/Token";
 import { Card, Meter, Metrics, Notice, Row, Stat, healthTone } from "@/components/ui";
 import type { PositionView } from "@/domain/position";
-import { fmt, fmtApr, fmtPct, fmtUsd, ZERO, type Dec } from "@/lib/decimal";
+import { fmt, fmtApr, fmtPct, fmtUsd, fmtUsdUp, ZERO, type Dec } from "@/lib/decimal";
 import type { MarketView } from "@/domain/market";
 import type { HlState } from "@/services/hl/info";
 
@@ -90,6 +90,7 @@ function PerpSummary({ position, hl, perpFree }: { position: PositionView; hl: H
   const equity = position.totalCollateralUsd;
   const leverage = equity.gt(0) ? gross.div(equity) : ZERO;
   const marginUse = hl.perp.accountValue.gt(0) ? hl.perp.marginUsed.div(hl.perp.accountValue).toNumber() : 0;
+  const marginUsePct = hl.perp.accountValue.gt(0) ? hl.perp.marginUsed.div(hl.perp.accountValue) : ZERO;
 
   const parts = [
     { label: "WBTC", value: position.colValueUsd, className: "bg-ivory-dim" },
@@ -106,7 +107,7 @@ function PerpSummary({ position, hl, perpFree }: { position: PositionView; hl: H
       <Metrics>
         <Stat label="Perp equity" value={fmtUsd(hl.perp.accountValue)} />
         <Stat label="Unrealized PnL" value={fmtUsd(pnl)} tone={pnlTone(pnl)} />
-        <Stat label="Free margin" value={fmtUsd(perpFree)} />
+        <Stat label="Free margin" value={fmtUsd(perpFree)} hint="available to protect" />
         <Stat
           label="Open positions"
           value={positions.length}
@@ -117,19 +118,19 @@ function PerpSummary({ position, hl, perpFree }: { position: PositionView; hl: H
       <div className="mt-6">
         <div className="flex justify-between">
           <span className="stat-label">Perp margin used</span>
-          <span className="text-sm tabular-nums">{fmtUsd(hl.perp.marginUsed)}</span>
+          <span className="text-sm tabular-nums">
+            {fmtUsdUp(hl.perp.marginUsed)} of {fmtUsd(hl.perp.accountValue)} · {fmtPct(marginUsePct, 1)}
+          </span>
         </div>
         <Meter value={marginUse} tone={marginUse > 0.8 ? "bad" : marginUse > 0.6 ? "warn" : undefined} label="Perp margin used" />
       </div>
 
       <div className="mt-6 grid gap-x-10 md:grid-cols-2">
         <div>
-          <Row label="Long exposure" value={<span className="tone-long">{fmtUsd(long)}</span>} />
           <Row label="Short exposure" value={<span className="tone-short">{fmtUsd(short)}</span>} />
         </div>
         <div>
-          <Row label="Net exposure" value={fmtUsd(long.minus(short))} />
-          <Row label="Effective leverage" value={`${fmt(leverage, 2)}x`} tone={leverage.gt(5) ? "warn" : undefined} />
+          <Row label="Effective leverage" value={`${fmt(leverage, 2, 0)}x`} tone={leverage.gt(5) ? "warn" : undefined} />
         </div>
       </div>
 

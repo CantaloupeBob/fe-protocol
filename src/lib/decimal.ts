@@ -49,9 +49,9 @@ export const min = (a: Dec, b: Dec): Dec => (a.lessThan(b) ? a : b);
 export const max = (a: Dec, b: Dec): Dec => (a.greaterThan(b) ? a : b);
 
 /** Truncates (never rounds up) to `dp` places and drops trailing zeros. */
-export function fmt(value: Dec | null | undefined, dp = 2): string {
+export function fmt(value: Dec | null | undefined, dp = 2, mode: Decimal.Rounding = Decimal.ROUND_DOWN): string {
   if (!value) return "-";
-  const fixed = value.toDecimalPlaces(dp, Decimal.ROUND_DOWN).toFixed(dp);
+  const fixed = value.toDecimalPlaces(dp, mode).toFixed(dp);
   const [int = "0", frac = ""] = fixed.split(".");
   const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   const trimmed = frac.replace(/0+$/, "");
@@ -60,6 +60,10 @@ export function fmt(value: Dec | null | undefined, dp = 2): string {
 
 export const fmtUsd = (value: Dec | null | undefined, dp = 2): string =>
   value ? `$${fmt(value, dp)}` : "-";
+
+/** For amounts the user must have or that are locked/at risk: rounds away from zero so they are never understated. */
+export const fmtUsdUp = (value: Dec | null | undefined, dp = 2): string =>
+  value ? `$${fmt(value, dp, Decimal.ROUND_UP)}` : "-";
 
 export const fmtPct = (ratio: Dec | null | undefined, dp = 2): string =>
   ratio ? `${fmt(ratio.mul(100), dp)}%` : "-";

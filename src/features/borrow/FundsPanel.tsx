@@ -109,7 +109,7 @@ export function FundsPanel({
         <p className="stat-label">Transfer</p>
         <p className="mt-1 mb-3 text-xs text-slate-soft">
           Signed from your wallet against your Account, never through the backend. Each hop can take a minute to land
-          on Hyperliquid. Spot ↔ perp transfers live in the Trade tab.
+          on Hyperliquid. Spot ↔ perp transfers live in the Protection tab.
         </p>
         {move ? (
           <MoveRun actor={move} onClose={() => stopActor(moveKey(account))} />

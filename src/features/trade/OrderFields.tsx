@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import { Button, Disclosure, Field, Segmented } from "@/components/ui";
+import { Button, Disclosure, Field } from "@/components/ui";
 import type { TriggerDraft, TriggerField } from "@/domain/trigger";
 import { fmt, parseAmountInput, sanitizeNumeric, type Dec } from "@/lib/decimal";
 
@@ -42,14 +42,9 @@ export function OrderFields({
 
   return (
     <div className="grid gap-4">
-      <Segmented
-        value={draft.isLong ? "long" : "short"}
-        onChange={(v) => edit({ isLong: v === "long" })}
-        options={[
-          { value: "long", label: "Long", tone: "long" },
-          { value: "short", label: "Short", tone: "short" },
-        ]}
-      />
+      <p className="field-label !mb-0">
+        Direction <span className="tone-short normal-case tracking-normal">Short only</span>
+      </p>
 
       <div>
         {draft.sizeMode === "units" ? (

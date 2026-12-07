@@ -1,5 +1,6 @@
 import { Link, type LinkGetProps } from "@gatsbyjs/reach-router";
 import type { ReactNode } from "react";
+import { Backdrop } from "./Backdrop";
 import { ConnectButton } from "./ConnectButton";
 
 const TABS = [
@@ -14,28 +15,34 @@ const tabProps = ({ isPartiallyCurrent }: LinkGetProps) => ({
 
 export function Layout({ children }: { children: ReactNode }) {
   return (
-    <div className="max-w-6xl mx-auto px-6 pb-24">
-      <header className="flex flex-wrap items-center justify-between gap-4 py-7 mb-10 border-b border-line">
-        <div className="flex items-center gap-12">
-          <Link to="/" className="text-sm font-extralight uppercase tracking-[0.35em] no-underline">
-            Protocol
-          </Link>
-          <nav className="flex gap-8" aria-label="Main">
-            {TABS.map((t) => (
-              <Link key={t.to} to={t.to} getProps={tabProps}>
-                {t.label}
-              </Link>
-            ))}
-          </nav>
-        </div>
-        <div className="flex items-center gap-4">
-          <Link to="/faucet" getProps={tabProps}>
-            Faucet
-          </Link>
-          <ConnectButton />
-        </div>
-      </header>
-      <main>{children}</main>
-    </div>
+    <>
+      <Backdrop />
+      <div className="relative z-10 max-w-[88rem] mx-auto px-6 pb-24">
+        <header className="flex flex-wrap items-center justify-between gap-4 py-7 mb-10 border-b border-line">
+          <div className="flex items-center gap-12">
+            <Link
+              to="/"
+              className="text-sm font-extralight uppercase tracking-[0.35em] no-underline"
+            >
+              Protocol
+            </Link>
+            <nav className="flex gap-8" aria-label="Main">
+              {TABS.map((t) => (
+                <Link key={t.to} to={t.to} getProps={tabProps}>
+                  {t.label}
+                </Link>
+              ))}
+            </nav>
+          </div>
+          <div className="flex items-center gap-4">
+            <Link to="/faucet" getProps={tabProps}>
+              Faucet
+            </Link>
+            <ConnectButton />
+          </div>
+        </header>
+        <main>{children}</main>
+      </div>
+    </>
   );
 }

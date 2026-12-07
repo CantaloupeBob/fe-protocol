@@ -90,7 +90,7 @@ describe("toCreateTriggerBody", () => {
     expect(body).toMatchObject({
       accountAddress: account,
       asset: "BTC",
-      isLong: true,
+      isLong: false,
       sizeUsdc: "500",
       leverage: 5,
       marginMode: "cross",
