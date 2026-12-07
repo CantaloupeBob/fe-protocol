@@ -11,8 +11,11 @@ import type { CreateTriggerBody, TriggerCondition } from "@/services/api/resourc
 export interface TriggerDraft {
   asset: string;
   isLong: boolean;
-  /** Notional USDC (not margin). */
+  /** Notional USDC (not margin). Used when `sizeMode` is "usdc". */
   sizeUsdc: string;
+  /** Whole units of the asset (e.g. BTC). Used when `sizeMode` is "units": fixed exposure whatever the price at fire time. */
+  sizeBase: string;
+  sizeMode: "usdc" | "units";
   leverage: string;
   marginMode: "cross" | "isolated";
   reduceOnly: boolean;
@@ -24,8 +27,10 @@ export interface TriggerDraft {
   conditionType: "price" | "price_move";
   triggerPrice: string;
   priceDirection: "above" | "below";
-  moveBps: string;
-  windowMs: string;
+  /** Percent price move (e.g. "0.5"), converted to bps for the API. */
+  movePct: string;
+  /** Window in seconds, converted to ms for the API. */
+  windowSec: string;
   moveDirection: "up" | "down";
 }
 
@@ -33,6 +38,8 @@ export const emptyTriggerDraft = (asset = "BTC"): TriggerDraft => ({
   asset,
   isLong: true,
   sizeUsdc: "",
+  sizeBase: "",
+  sizeMode: "usdc",
   leverage: "5",
   marginMode: "cross",
   reduceOnly: false,
@@ -43,8 +50,8 @@ export const emptyTriggerDraft = (asset = "BTC"): TriggerDraft => ({
   conditionType: "price",
   triggerPrice: "",
   priceDirection: "above",
-  moveBps: "50",
-  windowMs: "60000",
+  movePct: "0.5",
+  windowSec: "60",
   moveDirection: "down",
 });
 
@@ -68,6 +75,16 @@ export interface TriggerValidation {
   valid: boolean;
 }
 
+/** Percent -> whole basis points; seconds -> whole ms. null when not a number. */
+export function moveBpsOf(pct: string): number | null {
+  const n = parseAmountInput(pct);
+  return n ? Math.round(n.mul(100).toNumber()) : null;
+}
+export function windowMsOf(sec: string): number | null {
+  const n = parseAmountInput(sec);
+  return n ? Math.round(n.mul(1000).toNumber()) : null;
+}
+
 const isIntegerString = (s: string) => /^\d+$/.test(s.trim());
 
 function parsePct(value: string, name: string, errors: Partial<Record<TriggerField, string>>, key: TriggerField) {
@@ -78,7 +95,8 @@ function parsePct(value: string, name: string, errors: Partial<Record<TriggerFie
   return n;
 }
 
-export type TradeDraft = Pick<
+export type TradeDraft = Partial<Pick<TriggerDraft, "sizeBase" | "sizeMode">> &
+  Pick<
   TriggerDraft,
   | "asset"
   | "isLong"
@@ -107,11 +125,15 @@ export function validateTradeFields(d: TradeDraft, ctx: TriggerContext): TradeVa
 
   if (!d.asset) errors.asset = "Choose an asset";
 
-  const size = parseAmountInput(d.sizeUsdc);
-  if (!size || size.lte(0)) errors.sizeUsdc = "Enter a position size";
-  else if (!API_DECIMAL_PATTERN.test(toApiDecimal(size))) errors.sizeUsdc = "Size is too large";
-  else if (size.lt(HL_MIN_ORDER_NOTIONAL_USDC)) {
-    errors.sizeUsdc = `Hyperliquid's minimum order is ${HL_MIN_ORDER_NOTIONAL_USDC} USDC notional`;
+  // Notional estimate: exact in USDC mode, at the current mid in units mode.
+  const units = d.sizeMode === "units";
+  const sizeKey = units ? "sizeBase" : "sizeUsdc";
+  const size = parseAmountInput(units ? (d.sizeBase ?? "") : d.sizeUsdc);
+  const notional = size && units ? (ctx.mid ? size.mul(ctx.mid) : null) : size;
+  if (!size || size.lte(0)) errors[sizeKey] = "Enter a position size";
+  else if (!API_DECIMAL_PATTERN.test(toApiDecimal(size))) errors[sizeKey] = "Size is too large";
+  else if (notional && notional.lt(HL_MIN_ORDER_NOTIONAL_USDC)) {
+    errors[sizeKey] = `Hyperliquid's minimum order is ${HL_MIN_ORDER_NOTIONAL_USDC} USDC notional`;
   }
 
   const leverage = isIntegerString(d.leverage) ? Number(d.leverage) : NaN;
@@ -133,8 +155,8 @@ export function validateTradeFields(d: TradeDraft, ctx: TriggerContext): TradeVa
   }
 
   let marginRequired: Dec | null = null;
-  if (size && size.gt(0) && Number.isInteger(leverage) && leverage >= 1) {
-    marginRequired = size.div(leverage).mul(dec(1).plus(TRIGGER_MARGIN_BUFFER));
+  if (notional && notional.gt(0) && Number.isInteger(leverage) && leverage >= 1) {
+    marginRequired = notional.div(leverage).mul(dec(1).plus(TRIGGER_MARGIN_BUFFER));
   }
   const marginShort = !d.reduceOnly && marginRequired !== null && marginRequired.gt(ctx.perpFree);
 
@@ -163,13 +185,13 @@ export function validateTriggerDraft(d: TriggerDraft, ctx: TriggerContext): Trig
       }
     }
   } else {
-    const bps = isIntegerString(d.moveBps) ? Number(d.moveBps) : NaN;
-    if (!Number.isInteger(bps) || bps < L.moveBps.min || bps > L.moveBps.max) {
-      errors.moveBps = `Between ${L.moveBps.min} and ${L.moveBps.max} bps`;
+    const bps = moveBpsOf(d.movePct);
+    if (bps === null || bps < L.moveBps.min || bps > L.moveBps.max) {
+      errors.movePct = `Between ${L.moveBps.min / 100} and ${L.moveBps.max / 100}%`;
     }
-    const win = isIntegerString(d.windowMs) ? Number(d.windowMs) : NaN;
-    if (!Number.isInteger(win) || win < L.moveWindowMs.min || win > L.moveWindowMs.max) {
-      errors.windowMs = `Between ${L.moveWindowMs.min} and ${L.moveWindowMs.max} ms`;
+    const win = windowMsOf(d.windowSec);
+    if (win === null || win < L.moveWindowMs.min || win > L.moveWindowMs.max) {
+      errors.windowSec = `Between ${L.moveWindowMs.min / 1000} and ${L.moveWindowMs.max / 1000} seconds`;
     }
   }
 
@@ -189,13 +211,13 @@ export function toCreateTriggerBody(d: TriggerDraft, accountAddress: Address): C
   const condition: TriggerCondition =
     d.conditionType === "price"
       ? { type: "price", triggerPrice: toApiDecimal(d.triggerPrice), direction: d.priceDirection }
-      : { type: "price_move", moveBps: Number(d.moveBps), windowMs: Number(d.windowMs), direction: d.moveDirection };
+      : { type: "price_move", moveBps: moveBpsOf(d.movePct)!, windowMs: windowMsOf(d.windowSec)!, direction: d.moveDirection };
 
   return {
     accountAddress,
     asset: d.asset,
     isLong: d.isLong,
-    sizeUsdc: toApiDecimal(d.sizeUsdc),
+    ...(d.sizeMode === "units" ? { sizeBase: toApiDecimal(d.sizeBase) } : { sizeUsdc: toApiDecimal(d.sizeUsdc) }),
     leverage: Number(d.leverage),
     marginMode: d.marginMode,
     reduceOnly: d.reduceOnly,

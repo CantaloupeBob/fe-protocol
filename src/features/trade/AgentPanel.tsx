@@ -84,8 +84,8 @@ export function AgentPanel({
 
       {stage === "awaitingActivation" && (
         <Notice kind="info">
-          Your Hyperliquid account doesn't exist yet. Bridge funds to it first by borrowing with a margin amount, or
-          transfer under Funds. The first bridge activates it for a 1 USDC fee.
+          Your Hyperliquid account doesn't exist yet. Bridge funds to it first by borrowing with a margin amount. The
+          first bridge activates it for a 1 USDC fee.
         </Notice>
       )}
 

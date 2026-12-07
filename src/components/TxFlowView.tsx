@@ -1,6 +1,6 @@
+import { useEffect } from "react";
 import { useSelector } from "@xstate/react";
 import { describeTxFlow, type TxFlowActor, type TxFlowOutput } from "@/machines/txFlow.machine";
-import { Button, Notice } from "./ui";
 
 /** Renders an in-flight txFlow actor: what it's doing now, and the right buttons when it needs the user. */
 export function TxFlowView({
@@ -14,26 +14,18 @@ export function TxFlowView({
   const { phase, step, progress } = describeTxFlow(snap);
   const output = snap.output as TxFlowOutput | undefined;
 
-  if (snap.status === "done") {
-    if (output?.status === "success") return null;
-    return (
-      <div className="flow">
-        <Notice>Cancelled.</Notice>
-        {onClose && <Button onClick={onClose}>Close</Button>}
-      </div>
-    );
-  }
+  const ended = snap.status === "done";
+  // A rejected or failed flow just resets: the owner drops it (failures are announced by a toast).
+  useEffect(() => {
+    if (ended && output?.status !== "success") onClose?.();
+  }, [ended, output?.status, onClose]);
 
-  // With an owner (`onClose`) a rejected prompt resets the form; nested flows keep offering a retry.
-  const rejected = snap.matches("rejected");
-  const err = snap.context.error;
+  if (ended) return null;
+
   return (
-    <div
-      className="flow"
-      aria-busy={!snap.matches("failed") && !snap.matches("rejected")}
-    >
+    <div className="flow" aria-busy>
       <p className="flex items-center gap-2">
-        {!snap.matches("failed") && <span className="spinner" />}
+        <span className="spinner" />
         <span>
           {snap.context.label && <strong>{snap.context.label}: </strong>}
           {phase}
@@ -41,15 +33,6 @@ export function TxFlowView({
           {progress ? ` (${progress})` : ""}
         </span>
       </p>
-      {err && <Notice kind={rejected ? "warn" : "error"}>{err.message}</Notice>}
-      {(snap.matches("failed") || rejected) && (
-        <div className="flex gap-2">
-          <Button onClick={() => actor.send({ type: "RETRY" })}>
-            {snap.context.resume === "confirm" ? "Keep waiting" : "Try again"}
-          </Button>
-          <Button onClick={() => actor.send({ type: "CANCEL" })}>Cancel</Button>
-        </div>
-      )}
     </div>
   );
 }

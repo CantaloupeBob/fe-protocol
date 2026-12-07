@@ -56,14 +56,26 @@ describe("validateTriggerDraft", () => {
 
   it("validates price_move conditions against API bounds", () => {
     const base = draft({ conditionType: "price_move" });
-    expect(validateTriggerDraft({ ...base, moveBps: "0" }, ctx()).errors.moveBps).toBeDefined();
-    expect(validateTriggerDraft({ ...base, windowMs: "50" }, ctx()).errors.windowMs).toBeDefined();
-    expect(validateTriggerDraft({ ...base, moveBps: "50", windowMs: "1000" }, ctx()).valid).toBe(true);
+    expect(validateTriggerDraft({ ...base, movePct: "0" }, ctx()).errors.movePct).toBeDefined();
+    expect(validateTriggerDraft({ ...base, windowSec: "0.05" }, ctx()).errors.windowSec).toBeDefined();
+    expect(validateTriggerDraft({ ...base, movePct: "0.5", windowSec: "1" }, ctx()).valid).toBe(true);
   });
 
   it("rejects an expiry in the past", () => {
     expect(validateTriggerDraft(draft({ expiresAt: "2025-12-31T00:00" }), ctx()).errors.expiresAt).toBeDefined();
     expect(validateTriggerDraft(draft({ expiresAt: "2026-02-01T00:00" }), ctx()).errors.expiresAt).toBeUndefined();
+  });
+});
+
+describe("unit sizing", () => {
+  it("sends sizeBase only and estimates margin from the mid", () => {
+    const d = draft({ sizeMode: "units", sizeBase: "0.25", sizeUsdc: "" });
+    const body = toCreateTriggerBody(d, "0x0000000000000000000000000000000000000001");
+    expect(body.sizeBase).toBe("0.25");
+    expect(body.sizeUsdc).toBeUndefined();
+    const v = validateTriggerDraft(d, ctx({ mid: dec("100000") }));
+    expect(v.errors.sizeBase).toBeUndefined();
+    expect(v.marginRequired).not.toBeNull();
   });
 });
 

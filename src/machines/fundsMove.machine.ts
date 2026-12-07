@@ -8,6 +8,7 @@ import { readFundsBaseline, waitForLanding } from "@/services/fundsFlow";
 import { publicClient } from "@/services/chain/client";
 import type { ProtocolAddresses } from "@/services/chain/protocol";
 import { connectedAddress } from "@/services/chain/tx";
+import { toast, newToastId } from "@/store/toast";
 import { useTransitStore } from "@/store/transit";
 import { txFlowMachine } from "./txFlow.machine";
 
@@ -76,12 +77,17 @@ export const fundsMoveMachine = setup({
       const hashes = (event as unknown as { output?: { hashes?: `0x${string}`[] } }).output?.hashes;
       ledger().update(context.moveId, { status: "landing", txHash: hashes?.[hashes.length - 1] });
     },
-    markLanded: ({ context }) => ledger().update(context.moveId, { status: "landed" }),
+    markLanded: ({ context }) => {
+      ledger().update(context.moveId, { status: "landed" });
+      toast.success(newToastId(), { title: `${MOVE_LABELS[context.kind]}: funds arrived` });
+    },
     markDelayed: ({ context }) =>
       ledger().update(context.moveId, {
         status: "delayed",
         note: "The transaction confirmed but the funds haven't shown up yet. They're in transit, not lost.",
       }),
+    toastFailure: ({ context }) =>
+      toast.error(newToastId(), { title: `${MOVE_LABELS[context.kind]} failed`, message: context.error }),
     recordError: assign({
       error: ({ event }) => {
         const e = (event as unknown as { error: unknown }).error;
@@ -144,7 +150,7 @@ export const fundsMoveMachine = setup({
     landed: { type: "final" },
     cancelled: { type: "final" },
     closed: { type: "final" },
-    failed: { on: { RETRY: "snapshotting", CLOSE: "closed" } },
+    failed: { entry: "toastFailure", always: "closed" },
   },
 });
 

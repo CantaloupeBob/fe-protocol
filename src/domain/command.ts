@@ -45,14 +45,14 @@ export function validateOpenNow(d: TradeDraft, ctx: TriggerContext): OpenNowVali
 export function toOpenRequest(d: TradeDraft): Extract<CommandRequest, { type: "open_position" }> {
   // Reuse the trigger body builder so numbers and decimals are formatted identically.
   const body = toCreateTriggerBody(
-    { ...d, reduceOnly: false, expiresAt: "", conditionType: "price", triggerPrice: "1", priceDirection: "above", moveBps: "1", windowMs: "1000", moveDirection: "down" },
+    { ...d, sizeBase: "", sizeMode: "usdc", reduceOnly: false, expiresAt: "", conditionType: "price", triggerPrice: "1", priceDirection: "above", movePct: "0.01", windowSec: "1", moveDirection: "down" },
     "0x0000000000000000000000000000000000000000",
   );
   return {
     type: "open_position",
     asset: body.asset,
     isLong: body.isLong,
-    sizeUsdc: body.sizeUsdc,
+    sizeUsdc: body.sizeUsdc!,
     leverage: body.leverage,
     marginMode: body.marginMode,
     maxSlippageBps: body.maxSlippageBps,

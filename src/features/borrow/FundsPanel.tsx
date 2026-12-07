@@ -1,8 +1,9 @@
+import { AgentPanel } from "@/features/trade/AgentPanel";
 import { Token } from "@/components/Token";
 import { useSelector } from "@xstate/react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Address } from "viem";
-import { AmountInput, Button, Card, List, Notice, Segmented } from "@/components/ui";
+import { AmountInput, Button, Card, List, Notice, Segmented, shortAddress } from "@/components/ui";
 import { fromUnits } from "@/lib/decimal";
 import { USDC_DECIMALS } from "@/config/constants";
 import { CommandView } from "@/components/CommandRunner";
@@ -20,7 +21,7 @@ import type { FundsMoveActor } from "@/machines/fundsMove.machine";
 import type { TxFlowActor } from "@/machines/txFlow.machine";
 import { refreshAll } from "@/lib/queryClient";
 import { moveKey, startMove, stopActor, useCommandFlow, useMoveFlow } from "@/store/flows";
-import { usePrices, useRefreshAll, useWallet, type AccountBundle } from "@/queries";
+import { useAgent, usePrices, useRefreshAll, useWallet, type AccountBundle } from "@/queries";
 import { isInFlight, movesOf, useTransitStore } from "@/store/transit";
 import { MOVE_LABELS } from "@/domain/moves";
 
@@ -38,6 +39,12 @@ export function FundsPanel({
   funds: FundsSnapshot;
 }) {
   const status = deriveFundsStage(funds);
+  const agent = useAgent(account).data;
+  // Make the approved agent explicit once funds are trading-ready.
+  const detail =
+    status.stage === "in_perp" && funds.agent === "approved" && agent
+      ? `Agent ${shortAddress(agent.agentAddress)} is approved for this Account. Ready for triggers.`
+      : status.detail;
   const options = moveOptions(funds);
   const [active, setActive] = useState<MoveOption["kind"] | null>(null);
   const allMoves = useTransitStore((s) => s.moves);
@@ -50,7 +57,7 @@ export function FundsPanel({
     <Card title="Funds" id="funds">
       <div className="mb-5">
         <p className="text-sm">{status.headline}</p>
-        <Notice>{status.detail}</Notice>
+        <Notice>{detail}</Notice>
       </div>
 
       <table className="data-table">
@@ -89,6 +96,12 @@ export function FundsPanel({
               <Button className="chip" onClick={() => dismiss(m.id)}>Dismiss</Button>
             </div>
           ))}
+        </div>
+      )}
+
+      {funds.agent !== "approved" && (
+        <div className="mt-8">
+          <AgentPanel account={account} coreActive={funds.coreActive} bare />
         </div>
       )}
 
@@ -207,24 +220,18 @@ function MoveForm({
   // The Account's owner is the connected wallet.
   const walletRaw = useWallet(bundle.raw?.owner, account).data;
   const { usdc: usdcPrice } = usePrices();
-  // Only these two moves pull USDC from the connected wallet.
-  const fromWallet = option.kind === "depositToSpot" || option.kind === "depositToPerp";
+  // Only this move pulls USDC from the connected wallet.
+  const fromWallet = option.kind === "depositToPerp";
 
   const errors: string[] = [];
   if (text !== "" && (!amount || amount.lte(0))) errors.push("Enter an amount");
   else if (amount && amount.gt(option.max)) errors.push(`At most ${fmt(option.max, 6)} USDC`);
   else if (amount && amount.decimalPlaces() > 6) errors.push("USDC has 6 decimals");
-  if (option.kind === "depositToSpot" && amount && amount.lte(1)) {
-    errors.push("The first bridge must be more than the 1 USDC activation fee");
-  }
   const canStart = !!amount && amount.gt(0) && errors.length === 0;
 
   return (
     <div className="mt-3">
       <List kind="info" items={option.notes} />
-      {option.kind === "depositToSpot" && amount && amount.gt(1) && (
-        <Notice kind="warn">{fmt(amount.minus(1), 6)} USDC will arrive after the 1 USDC activation fee.</Notice>
-      )}
       <AmountInput
         label="Amount"
         unit="USDC"
@@ -277,27 +284,12 @@ function MoveRun({ actor, onClose }: { actor: FundsMoveActor; onClose: () => voi
         </div>
       </div>
     );
-  if (snap.matches("failed"))
-    return (
-      <div className="flow">
-        <Notice kind="error">{snap.context.error}</Notice>
-        <div className="flex gap-2">
-          <Button onClick={() => actor.send({ type: "RETRY" })}>Retry</Button>
-          <Button onClick={onClose}>Close</Button>
-        </div>
-      </div>
-    );
-  if (snap.matches("landed"))
-    return (
-      <div className="flow">
-        <Notice kind="ok">Funds arrived.</Notice>
-        <Button onClick={refreshAndClose}>Done</Button>
-      </div>
-    );
-  return (
-    <div className="flow">
-      <Notice>Cancelled.</Notice>
-      <Button onClick={onClose}>Close</Button>
-    </div>
-  );
+  if (snap.matches("landed")) return <Reset onReset={refreshAndClose} />;
+  return <Reset onReset={onClose} />;
+}
+
+/** Cancelled or failed moves just reset the form. */
+function Reset({ onReset }: { onReset: () => void }) {
+  useEffect(onReset, [onReset]);
+  return null;
 }

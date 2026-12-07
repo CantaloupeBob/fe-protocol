@@ -4,7 +4,7 @@ import { Button, shortAddress } from "./ui";
 
 export function ConnectButton() {
   const { address, isConnected, chainId } = useAccount();
-  const { connectors, connect, isPending, error } = useConnect();
+  const { connectors, connect, isPending } = useConnect();
   const { disconnect } = useDisconnect();
   const { switchChain, isPending: switching } = useSwitchChain();
 
@@ -12,23 +12,28 @@ export function ConnectButton() {
     const connector = connectors[0];
     return (
       <div>
-        <Button disabled={!connector || isPending} onClick={() => connector && connect({ connector })}>
+        <Button
+          disabled={!connector || isPending}
+          // Any failure (including a rejected prompt) just returns to the idle button; no raw error is shown.
+          onClick={() => connector && connect({ connector }, { onError: () => undefined })}
+        >
           {isPending ? "Connecting…" : "Connect wallet"}
         </Button>
-        {error && <span role="alert" className="text-xs text-fog"> {error.message}</span>}
       </div>
     );
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-3">
       {chainId !== evmChain.id && (
         <Button disabled={switching} onClick={() => switchChain({ chainId: evmChain.id })}>
           Switch to {evmChain.name}
         </Button>
       )}
-      <span title={address} className="font-mono text-sm text-ivory-dim">{shortAddress(address)}</span>
-      <Button onClick={() => disconnect()}>Disconnect</Button>
+      <span title={address} className="font-mono text-xs text-ivory-dim">{shortAddress(address)}</span>
+      <Button className="!px-3 !py-1 !text-[0.7rem]" onClick={() => disconnect()}>
+        Disconnect
+      </Button>
     </div>
   );
 }

@@ -34,8 +34,10 @@ export interface TriggerDto {
   status: TriggerStatus;
   asset: string;
   isLong: boolean;
-  /** Notional USDC, not margin. */
-  sizeUsdc: string;
+  /** Notional USDC, not margin. Null when sized in `sizeBase`. */
+  sizeUsdc: string | null;
+  /** Whole asset units; null when sized in `sizeUsdc`. */
+  sizeBase: string | null;
   leverage: number;
   marginMode: "cross" | "isolated";
   reduceOnly: boolean;
@@ -57,7 +59,9 @@ export interface CreateTriggerBody {
   accountAddress: Address;
   asset: string;
   isLong: boolean;
-  sizeUsdc: string;
+  /** Exactly one of sizeUsdc / sizeBase. */
+  sizeUsdc?: string;
+  sizeBase?: string;
   leverage: number;
   marginMode: "cross" | "isolated";
   reduceOnly: boolean;

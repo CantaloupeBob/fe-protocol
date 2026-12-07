@@ -1,18 +1,18 @@
 import { useId, type ReactNode } from "react";
 import { Button, Disclosure, Field, Segmented } from "@/components/ui";
 import type { TriggerDraft, TriggerField } from "@/domain/trigger";
-import { fmt, sanitizeNumeric, type Dec } from "@/lib/decimal";
+import { fmt, parseAmountInput, sanitizeNumeric, type Dec } from "@/lib/decimal";
 
 type OrderDraft = Pick<
   TriggerDraft,
-  "isLong" | "sizeUsdc" | "leverage" | "marginMode" | "maxSlippageBps" | "takeProfitPct" | "stopLossPct"
+  "isLong" | "sizeUsdc" | "sizeBase" | "sizeMode" | "leverage" | "maxSlippageBps" | "takeProfitPct" | "stopLossPct"
 >;
 
 const SIZE_PRESETS = [25, 50, 75, 100];
 
 /**
  * The order part shared by market orders and triggers, laid out like a perp ticket: side, size (with buying-power
- * presets), leverage slider, margin mode, then TP/SL and slippage tucked away.
+ * presets), leverage slider, then TP/SL and slippage tucked away.
  */
 export function OrderFields({
   draft,
@@ -20,6 +20,8 @@ export function OrderFields({
   errors,
   perpFree,
   maxLeverage,
+  asset,
+  mid,
   advanced,
 }: {
   draft: OrderDraft;
@@ -27,6 +29,8 @@ export function OrderFields({
   errors: Partial<Record<TriggerField, string>>;
   perpFree: Dec;
   maxLeverage: number | null;
+  asset: string;
+  mid: Dec | null;
   /** Extra fields for the "Advanced" section. */
   advanced?: ReactNode;
 }) {
@@ -48,22 +52,34 @@ export function OrderFields({
       />
 
       <div>
-        <Field
-          label="Size"
-          suffix="USDC"
-          placeholder="0.0"
-          hint={`Buying power ${fmt(buyingPower, 2)}`}
-          value={draft.sizeUsdc}
-          onChange={(v) => edit({ sizeUsdc: v })}
-          error={errors.sizeUsdc}
-        />
+        {draft.sizeMode === "units" ? (
+          <Field
+            label="Size"
+            suffix={asset}
+            placeholder="0.0"
+            hint={mid && draft.sizeBase ? `≈ ${fmt(mid.mul(parseAmountInput(draft.sizeBase) ?? 0), 2)} USDC now` : "Fixed units, whatever the price"}
+            value={draft.sizeBase}
+            onChange={(v) => edit({ sizeBase: v })}
+            error={errors.sizeBase}
+          />
+        ) : (
+          <Field
+            label="Size"
+            suffix="USDC"
+            placeholder="0.0"
+            hint={`Buying power ${fmt(buyingPower, 2)}`}
+            value={draft.sizeUsdc}
+            onChange={(v) => edit({ sizeUsdc: v })}
+            error={errors.sizeUsdc}
+          />
+        )}
         <div className="mt-2 grid grid-cols-4 gap-1.5">
           {SIZE_PRESETS.map((p) => (
             <Button
               key={p}
               className="chip"
               disabled={buyingPower.lte(0)}
-              onClick={() => edit({ sizeUsdc: buyingPower.mul(p).div(100).toDecimalPlaces(2, 1).toFixed() })}
+              onClick={() => edit({ sizeMode: "usdc", sizeUsdc: buyingPower.mul(p).div(100).toDecimalPlaces(2, 1).toFixed() })}
             >
               {p}%
             </Button>
@@ -99,15 +115,6 @@ export function OrderFields({
         </div>
         {errors.leverage && <p className="notice notice-error">{errors.leverage}</p>}
       </div>
-
-      <Segmented
-        value={draft.marginMode}
-        onChange={(v) => edit({ marginMode: v })}
-        options={[
-          { value: "cross", label: "Cross" },
-          { value: "isolated", label: "Isolated" },
-        ]}
-      />
 
       <div>
         <Disclosure title="Take profit / Stop loss" open={hasTpSl || !!errors.takeProfitPct || !!errors.stopLossPct}>

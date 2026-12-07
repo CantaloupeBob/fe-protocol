@@ -73,24 +73,31 @@ export interface StartTx {
   label: string;
   plan: () => Promise<TxStep[]>;
   /** Runs when the flow succeeds, even if the form that started it is no longer mounted. */
-  onSuccess?: (hashes: Hex[]) => void;
+  onSuccess?: (hashes: Hex[], toastId: string) => void;
+  /** Keep the toast pending after confirmation; `onSuccess` is then responsible for settling it. */
+  deferSuccess?: { message: string };
 }
 
 export function useTxFlow(key: string) {
   const flow = useActorByKey<TxFlowActor>(`tx:${key}`);
   return {
     flow,
-    start: ({ label, plan, onSuccess }: StartTx) =>
-      startActor(`tx:${key}`, txFlowMachine, { label, plan }, (snap) => {
+    start: ({ label, plan, onSuccess, deferSuccess }: StartTx) =>
+      startActor(
+        `tx:${key}`,
+        txFlowMachine,
+        { label, plan, deferSuccess: !!deferSuccess, deferMessage: deferSuccess?.message },
+        (snap) => {
         const output = snap.output as TxFlowOutput | undefined;
         if (snap.status === "done" && output?.status === "success") {
           stopActor(`tx:${key}`);
-          onSuccess?.(output.hashes);
+          onSuccess?.(output.hashes, snap.context.toastId);
         } else if (snap.matches("rejected")) {
           // A rejected wallet prompt isn't a failure: reset to the form.
           stopActor(`tx:${key}`);
         }
-      }),
+        },
+      ),
     close: () => stopActor(`tx:${key}`),
   };
 }

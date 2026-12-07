@@ -35,9 +35,6 @@ function setup(over: {
   return { actor, send, simulate, confirm };
 }
 
-const inState = (actor: ReturnType<typeof setup>["actor"], name: string) =>
-  waitFor(actor, (s) => s.matches(name as never) || s.status === "done", { timeout: 2000 });
-
 describe("txFlowMachine", () => {
   it("runs each planned step in order and reports the hashes", async () => {
     const { actor, send } = setup({ plan: async () => [step("approve"), step("deposit")] });
@@ -53,46 +50,28 @@ describe("txFlowMachine", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("treats a rejected wallet prompt as a pause, and retry resumes at the same step", async () => {
-    let rejectNext = true;
+  it("resets (cancels) when the wallet prompt is rejected", async () => {
     const { actor, send } = setup({
       plan: async () => [step("approve"), step("deposit")],
       send: async (c) => {
-        if (c.functionName === "deposit" && rejectNext) {
-          rejectNext = false;
-          throw rejection();
-        }
+        if (c.functionName === "deposit") throw rejection();
         return `0x${c.functionName}` as `0x${string}`;
       },
     });
-    await inState(actor, "rejected");
-    expect(actor.getSnapshot().value).toBe("rejected");
-    expect(actor.getSnapshot().context.error?.kind).toBe("user_rejected");
-    // approve is not asked again
-    actor.send({ type: "RETRY" });
     const done = await waitFor(actor, (s) => s.status === "done", { timeout: 2000 });
-    expect(done.output).toEqual({ status: "success", hashes: ["0xapprove", "0xdeposit"] });
-    expect(send.mock.calls.map((c) => c[0].functionName)).toEqual(["approve", "deposit", "deposit"]);
+    expect(done.output).toEqual({ status: "cancelled", hashes: ["0xapprove"] });
+    expect(send).toHaveBeenCalledTimes(2);
   });
 
-  it("does not send a second transaction when only the confirmation wait failed", async () => {
-    let failConfirm = true;
-    const { actor, send, confirm } = setup({
+  it("resets when the confirmation wait fails", async () => {
+    const { actor } = setup({
       plan: async () => [step("deposit")],
-      confirm: async (h) => {
-        if (failConfirm) {
-          failConfirm = false;
-          throw new Error("rpc timeout");
-        }
-        return h;
+      confirm: async () => {
+        throw new Error("rpc timeout");
       },
     });
-    await inState(actor, "failed");
-    actor.send({ type: "RETRY" });
     const done = await waitFor(actor, (s) => s.status === "done", { timeout: 2000 });
-    expect(done.output?.status).toBe("success");
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(done.output?.status).toBe("cancelled");
   });
 
   it("surfaces a simulation failure before any wallet prompt, and can be cancelled", async () => {
@@ -102,11 +81,9 @@ describe("txFlowMachine", () => {
         throw new Error("would revert");
       },
     });
-    await inState(actor, "failed");
-    expect(send).not.toHaveBeenCalled();
-    actor.send({ type: "CANCEL" });
     const done = await waitFor(actor, (s) => s.status === "done", { timeout: 2000 });
     expect(done.output).toEqual({ status: "cancelled", hashes: [] });
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("fails cleanly if planning itself fails", async () => {
@@ -115,7 +92,7 @@ describe("txFlowMachine", () => {
         throw new Error("rpc down");
       },
     });
-    await inState(actor, "failed");
+    await waitFor(actor, (s) => s.status === "done", { timeout: 2000 });
     expect(actor.getSnapshot().context.error?.message).toBe("Something went wrong. Please try again.");
   });
 

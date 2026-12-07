@@ -41,6 +41,10 @@ export interface TxFlowInput {
   /** Reuse a toast owned by a parent flow instead of opening a new one. */
   toastId?: string;
   plan?: () => Promise<TxStep[]>;
+  /** Leave the toast pending on success; the caller settles it once the follow-up (e.g. a Core bridge) lands. */
+  deferSuccess?: boolean;
+  /** Shown while the toast is deferred. */
+  deferMessage?: string;
 }
 
 export type TxFlowOutput =
@@ -50,6 +54,8 @@ export type TxFlowOutput =
 export interface TxFlowContext {
   label: string;
   toastId: string;
+  deferSuccess: boolean;
+  deferMessage: string;
   plan?: () => Promise<TxStep[]>;
   steps: TxStep[];
   index: number;
@@ -111,7 +117,9 @@ export const txFlowMachine = setup({
         steps: stepList(context, "failed"),
       }),
     toastSuccess: ({ context }) =>
-      toast.success(context.toastId, {
+      context.deferSuccess
+        ? toast.pending(context.toastId, { title: context.label || "Transaction", message: context.deferMessage })
+        : toast.success(context.toastId, {
         title: `${context.label || "Transaction"} succeeded`,
         steps: context.steps.length > 1 ? context.steps.map((st) => ({ label: st.label, state: "success" as const })) : undefined,
       }),
@@ -134,6 +142,8 @@ export const txFlowMachine = setup({
   context: ({ input }) => ({
     label: input.label ?? "",
     toastId: input.toastId ?? newToastId(),
+    deferSuccess: input.deferSuccess ?? false,
+    deferMessage: input.deferMessage ?? "Confirmed. Waiting for the funds to arrive…",
     plan: input.plan,
     steps: [],
     index: 0,
@@ -227,20 +237,16 @@ export const txFlowMachine = setup({
     },
     rejected: {
       entry: "toastDismiss",
-      on: {
-        RETRY: { target: "running.switchingChain" },
-        CANCEL: "cancelled",
-      },
+      always: "cancelled",
     },
     failed: {
       entry: "toastFailure",
-      on: {
-        RETRY: [
-          { guard: "resumeAtConfirm", target: "running.confirming" },
-          { target: "running.switchingChain" },
-        ],
-        CANCEL: "cancelled",
-      },
+      always: "aborted",
+    },
+    // Ends like `cancelled` but leaves the failure toast on screen.
+    aborted: {
+      type: "final",
+      entry: assign({ outcome: ({ context }) => ({ status: "cancelled", hashes: context.hashes }) as TxFlowOutput }),
     },
     success: {
       type: "final",

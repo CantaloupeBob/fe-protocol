@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useSelector } from "@xstate/react";
 import type { CommandActor } from "@/machines/command.machine";
 import type { SignedRequestActor } from "@/machines/signedRequest.machine";
@@ -50,28 +51,11 @@ export function CommandView({ actor, onClose }: { actor: CommandActor; onClose: 
     );
   }
 
-  const warnings = (command?.result?.warnings as string[] | undefined) ?? [];
-  return (
-    <div className="flow">
-      {snap.matches("done") && (
-        <>
-          <Notice kind="ok">
-            {label}: {command?.result?.summary ?? "done"}
-          </Notice>
-          {warnings.map((w) => (
-            <Notice key={w} kind="warn">
-              {w}
-            </Notice>
-          ))}
-        </>
-      )}
-      {snap.matches("failed") && (
-        <Notice kind="error">
-          {label} failed: {command?.error ?? "unknown error"}
-        </Notice>
-      )}
-      {snap.matches("cancelled") && <Notice>Cancelled.</Notice>}
-      <Button onClick={onClose}>Close</Button>
-    </div>
-  );
+  return <Reset onReset={onClose} />;
+}
+
+/** Finished commands (done, failed, cancelled) are announced by a toast, so the form just resets. */
+function Reset({ onReset }: { onReset: () => void }) {
+  useEffect(onReset, [onReset]);
+  return null;
 }

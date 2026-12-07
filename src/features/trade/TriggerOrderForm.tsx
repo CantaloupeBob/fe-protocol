@@ -1,11 +1,11 @@
 import { queryClient } from "@/lib/queryClient";
 import { startActor, stopActor, useActorByKey, usePersistentActor } from "@/store/flows";
 import { useSelector } from "@xstate/react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { Address } from "viem";
 import { SignedRequestView, friendlyApiError } from "@/components/SignedRequestView";
 import { Button, Field, List, Notice, Overview, Row, Segmented } from "@/components/ui";
-import { SIGNED_ACTIONS, TRIGGER_LIMITS } from "@/config/constants";
+import { SIGNED_ACTIONS } from "@/config/constants";
 import type { TriggerContext, TriggerDraft } from "@/domain/trigger";
 import { validateTriggerDraft } from "@/domain/trigger";
 import { dec, fmt, ZERO, type Dec } from "@/lib/decimal";
@@ -23,6 +23,8 @@ interface Props {
   /** Triggers can only be created once the agent is approved. */
   tradingEnabled: boolean;
   perpFree: Dec;
+  /** BTC units that offset the BTC held as collateral and the Hyperliquid spot balance. */
+  hedgeUnits?: Dec;
 }
 
 const latestByAccount = new Map<string, { current: TriggerContext }>();
@@ -36,7 +38,7 @@ function latestFor(account: string, perpFree: Dec) {
 }
 
 /** Conditional order ticket: "when the price does X, open this position". The backend watches and fires it. */
-export function TriggerOrderForm({ user, account, asset, tradingEnabled, perpFree }: Props) {
+export function TriggerOrderForm({ user, account, asset, tradingEnabled, perpFree, hedgeUnits = ZERO }: Props) {
   const markets = usePerpMarkets().data;
   const mids = useMids().data;
 
@@ -62,6 +64,19 @@ export function TriggerOrderForm({ user, account, asset, tradingEnabled, perpFre
     if (actor.getSnapshot().context.draft.asset !== asset) actor.send({ type: "EDIT", patch: { asset } });
   }, [actor, asset]);
 
+  // Delta-neutral by default: a short sized to the spot exposure, filled in once and editable afterwards.
+  const hedgeSize = hedgeUnits.toDecimalPlaces(5, 1).toFixed();
+  const hedgePatch: Partial<TriggerDraft> = { isLong: false, sizeMode: "units", sizeBase: hedgeSize, reduceOnly: false };
+  const hedged = draft.sizeMode === "units" && draft.sizeBase === hedgeSize && !draft.isLong;
+  const hedgeAvailable = hedgeUnits.toDecimalPlaces(5, 1).gt(0);
+  const autoHedged = useRef(false);
+  useEffect(() => {
+    if (autoHedged.current || !hedgeAvailable) return;
+    autoHedged.current = true;
+    const d = actor.getSnapshot().context.draft;
+    if (d.sizeUsdc === "" && d.sizeBase === "") actor.send({ type: "EDIT", patch: hedgePatch });
+  }, [actor, hedgeAvailable, hedgeSize]);
+
   const maxLeverage = markets?.find((m) => m.name === draft.asset)?.maxLeverage ?? null;
   latest.current = { mid: mids?.[draft.asset] ?? null, perpFree, assetMaxLeverage: maxLeverage, now: Date.now() };
   // Live validation (without blocking) so warnings and the margin estimate are visible while typing.
@@ -69,19 +84,14 @@ export function TriggerOrderForm({ user, account, asset, tradingEnabled, perpFre
   const errors = snap.context.errors;
   const mid = mids?.[draft.asset];
 
+  // The success toast is enough: go straight back to an empty form.
+  const created = snap.matches("created");
+  useEffect(() => {
+    if (created) actor.send({ type: "RESET" });
+  }, [created, actor]);
+
   const child = snap.children.createTrigger as SignedRequestActor | undefined;
   const submitting = snap.matches("submitting");
-
-  if (snap.matches("created")) {
-    return (
-      <div>
-        <Notice kind="ok">Trigger created. The backend watches the price and fires it when the condition is met.</Notice>
-        <Button className="btn-block mt-4" onClick={() => actor.send({ type: "RESET" })}>
-          Create another
-        </Button>
-      </div>
-    );
-  }
 
   return (
     <div>
@@ -131,27 +141,33 @@ export function TriggerOrderForm({ user, account, asset, tradingEnabled, perpFre
               ]}
             />
             <div className="grid grid-cols-2 gap-3">
-              <Field label="By at least" suffix="bps" value={draft.moveBps} onChange={(v) => edit({ moveBps: v })} error={errors.moveBps} />
-              <Field
-                label="Within"
-                suffix="ms"
-                hint={`${TRIGGER_LIMITS.moveWindowMs.min}–${TRIGGER_LIMITS.moveWindowMs.max}`}
-                value={draft.windowMs}
-                onChange={(v) => edit({ windowMs: v })}
-                error={errors.windowMs}
-              />
+              <Field label="By at least" suffix="%" value={draft.movePct} onChange={(v) => edit({ movePct: v })} error={errors.movePct} />
+              <Field label="Within" suffix="sec" value={draft.windowSec} onChange={(v) => edit({ windowSec: v })} error={errors.windowSec} />
             </div>
           </div>
         )}
 
         <div className="border-t border-line pt-4">
-          <p className="field-label">Then open</p>
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p className="field-label !mb-0">Then open</p>
+            <Button
+              className="chip"
+              aria-pressed={hedged}
+              disabled={!hedgeAvailable}
+              title="Short sized in BTC units to offset your BTC collateral and Hyperliquid spot"
+              onClick={() => edit(hedgePatch)}
+            >
+              Hedge{hedgeAvailable ? ` · ${fmt(hedgeUnits, 5)} BTC` : ""}
+            </Button>
+          </div>
           <OrderFields
             draft={draft}
             edit={edit}
             errors={errors}
             perpFree={perpFree}
             maxLeverage={maxLeverage}
+            asset={draft.asset}
+            mid={mid ?? null}
             advanced={
               <>
                 <label className="flex items-center gap-2 text-sm text-ivory-dim">
@@ -207,7 +223,8 @@ function SubmitFeedback({ actor }: { actor: SignedRequestActor }) {
 
 /** Armed and past triggers, as a table. */
 export function TriggerList({ user, account }: { user: Address; account: Address }) {
-  const { data: triggers, isLoading, error } = useTriggers(user, account);
+  const { data: all, isLoading, error } = useTriggers(user, account);
+  const triggers = all?.filter((t) => t.status !== "cancelled");
 
   if (isLoading) return <p className="empty">Loading…</p>;
   if (error) return <Notice kind="error">{friendlyApiError(undefined, undefined, error.message)}</Notice>;
@@ -245,7 +262,7 @@ export function TriggerList({ user, account }: { user: Address; account: Address
                 </span>
                 {t.failureReason && <Notice kind={t.status === "failed" ? "error" : "warn"}>{t.failureReason}</Notice>}
               </td>
-              <td className="whitespace-nowrap">{fmt(parseDecSafe(t.sizeUsdc), 2)} USDC</td>
+              <td className="whitespace-nowrap">{t.sizeBase ? `${fmt(parseDecSafe(t.sizeBase), 5)} ${t.asset}` : `${fmt(parseDecSafe(t.sizeUsdc ?? "0"), 2)} USDC`}</td>
               <td className="capitalize text-fog">{t.status}</td>
               <td>
                 {t.status === "active" && <CancelTrigger trigger={t} user={user} account={account} />}
@@ -261,7 +278,7 @@ export function TriggerList({ user, account }: { user: Address; account: Address
 function conditionText(t: TriggerDto): string {
   return t.condition.type === "price"
     ? `Price ${t.condition.direction} ${t.condition.triggerPrice}`
-    : `Moves ${t.condition.direction} ${t.condition.moveBps} bps in ${t.condition.windowMs} ms`;
+    : `Moves ${t.condition.direction} ${t.condition.moveBps / 100}% in ${t.condition.windowMs / 1000} s`;
 }
 
 // Sizes are exact decimal strings; keep them as Decimal for display.

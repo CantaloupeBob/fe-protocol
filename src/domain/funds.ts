@@ -130,7 +130,7 @@ export function deriveFundsStage(s: FundsSnapshot): FundsStatus {
       stage: "not_activated",
       headline: "Hyperliquid account not activated",
       detail:
-        "Nothing is on Hyperliquid yet. The first bridge activates the account (1 USDC activation fee, taken from the bridged amount) and lands in spot.",
+        "Nothing is on Hyperliquid yet. Borrowing with a margin amount bridges funds and activates the account (1 USDC activation fee, taken from the bridged amount); they land in spot.",
     };
   }
   if (s.coreSpot.gte(DUST)) {
@@ -166,29 +166,21 @@ export interface MoveOption {
   notes: string[];
 }
 
+const NEEDS_AGENT = "Enable trading (approve an agent) first.";
+
 export function moveOptions(s: FundsSnapshot): MoveOption[] {
   const out: MoveOption[] = [];
+  const agentReady = s.agent === "approved";
 
-  if (!s.coreActive) {
-    out.push({
-      kind: "depositToSpot",
-      label: "Bridge USDC to Hyperliquid (activates account)",
-      from: "wallet",
-      to: "core_spot",
-      max: s.walletUsdc,
-      enabled: s.walletUsdc.gt(1),
-      disabledReason: s.walletUsdc.gt(1) ? undefined : "Needs more than the 1 USDC activation fee in your wallet.",
-      notes: ["1 USDC activation fee is taken from this first bridge.", "Lands in Hyperliquid spot; approve an agent to move it to perp."],
-    });
-  } else {
+  if (s.coreActive) {
     out.push({
       kind: "depositToPerp",
       label: "Deposit USDC to Hyperliquid perp",
       from: "wallet",
       to: "core_perp",
       max: s.walletUsdc,
-      enabled: s.walletUsdc.gt(0),
-      disabledReason: s.walletUsdc.gt(0) ? undefined : "No USDC in your wallet.",
+      enabled: agentReady && s.walletUsdc.gt(0),
+      disabledReason: !agentReady ? NEEDS_AGENT : s.walletUsdc.gt(0) ? undefined : "No USDC in your wallet.",
       notes: ["Goes straight to your perp balance, no activation fee."],
     });
   }
@@ -199,8 +191,10 @@ export function moveOptions(s: FundsSnapshot): MoveOption[] {
     from: "core_perp",
     to: "core_spot",
     max: s.perpFree,
-    enabled: s.coreActive && s.perpFree.gt(0),
-    disabledReason: !s.coreActive
+    enabled: agentReady && s.coreActive && s.perpFree.gt(0),
+    disabledReason: !agentReady
+      ? NEEDS_AGENT
+      : !s.coreActive
       ? "Hyperliquid account isn't activated."
       : s.perpFree.gt(0)
         ? undefined
@@ -221,8 +215,10 @@ export function moveOptions(s: FundsSnapshot): MoveOption[] {
     from: "core_spot",
     to: "account_evm",
     max: spotMax,
-    enabled: spotMax.gt(0),
-    disabledReason: spotMax.gt(0)
+    enabled: agentReady && spotMax.gt(0),
+    disabledReason: !agentReady
+      ? NEEDS_AGENT
+      : spotMax.gt(0)
       ? undefined
       : ltvCap && s.coreSpot.gt(0)
         ? "Your loan needs this as collateral. Repay some debt first."

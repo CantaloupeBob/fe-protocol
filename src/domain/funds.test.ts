@@ -47,24 +47,31 @@ describe("deriveFundsStage", () => {
 describe("moveOptions", () => {
   const byKind = (s: FundsSnapshot) => Object.fromEntries(moveOptions(s).map((o) => [o.kind, o]));
 
-  it("offers the activating bridge (needs more than the fee) before Core exists, and a plain perp deposit after", () => {
-    const before = byKind(snap({ coreActive: false, walletUsdc: dec("1") }));
-    expect(before.depositToSpot?.enabled).toBe(false);
+  it("offers no wallet bridge before Core exists, and a plain perp deposit after", () => {
+    const before = byKind(snap({ coreActive: false, walletUsdc: dec("5") }));
+    expect(before.depositToSpot).toBeUndefined();
     expect(before.depositToPerp).toBeUndefined();
-    expect(byKind(snap({ coreActive: false, walletUsdc: dec("5") })).depositToSpot?.enabled).toBe(true);
-    expect(byKind(snap({ walletUsdc: dec("5") })).depositToPerp?.enabled).toBe(true);
+    expect(byKind(snap({ walletUsdc: dec("5"), agent: "approved" })).depositToPerp?.enabled).toBe(true);
+  });
+
+  it("gates Core moves behind an approved agent", () => {
+    const o = byKind(snap({ walletUsdc: dec("5"), perpFree: dec("5"), coreSpot: dec("5") }));
+    for (const k of ["depositToPerp", "perpToSpot", "spotToEvm"] as const) {
+      expect(o[k]?.enabled).toBe(false);
+      expect(o[k]?.disabledReason).toMatch(/Enable trading/);
+    }
   });
 
   it("only lets free perp balance move to spot", () => {
-    const locked = byKind(snap({ corePerp: dec("100"), perpFree: dec("0"), perpMarginUsed: dec("100"), openPositions: 1 }));
+    const locked = byKind(snap({ agent: "approved", corePerp: dec("100"), perpFree: dec("0"), perpMarginUsed: dec("100"), openPositions: 1 }));
     expect(locked.perpToSpot?.enabled).toBe(false);
     expect(locked.perpToSpot?.disabledReason).toMatch(/Close them/);
-    expect(byKind(snap({ corePerp: dec("100"), perpFree: dec("40") })).perpToSpot?.max.toFixed()).toBe("40");
+    expect(byKind(snap({ agent: "approved", corePerp: dec("100"), perpFree: dec("40") })).perpToSpot?.max.toFixed()).toBe("40");
   });
 
   it("caps spot -> EVM so an open loan stays within LTV", () => {
     // collateral $10,000, debt $6,000 at 75% LTV => needs $8,000 => only $2,000 can leave
-    const s = snap({ coreSpot: dec("5000"), debtUsd: dec("6000"), totalCollateralUsd: dec("10000") });
+    const s = snap({ agent: "approved", coreSpot: dec("5000"), debtUsd: dec("6000"), totalCollateralUsd: dec("10000") });
     expect(byKind(s).spotToEvm?.max.toFixed()).toBe("2000");
   });
 

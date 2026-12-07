@@ -27,7 +27,7 @@ export function App() {
   return (
     <WagmiProvider config={wagmiConfig}>
       <QueryClientProvider client={queryClient}>
-        {/* LocationProvider lets the nav <Link>s (outside <Router>) know the current location. */}
+        {/* LocationProvider lets the nav <Link>s (outside <Router primary={false}>) know the current location. */}
         <LocationProvider>
           <Layout>
             <Router>

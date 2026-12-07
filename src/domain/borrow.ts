@@ -82,19 +82,9 @@ export function checkBorrow(draft: BorrowDraft, ctx: BorrowContext): BorrowCheck
   }
 
   if (hasBorrow && draft.margin.gt(0) && core.error) errors.push(core.error);
-  if (hasBorrow && draft.margin.gt(0) && !core.error) {
-    if (core.lands === "spot") {
-      warnings.push(
-        `Your Hyperliquid account isn't activated yet. ${core.fee.toFixed()} USDC activation fee is taken from this first bridge, so ${core.net.toFixed()} USDC arrives in Core spot. Enable trading (approve an agent) next so it can be moved to your perp balance.`,
-      );
-    } else {
-      warnings.push(`${core.net.toFixed()} USDC goes straight to your Hyperliquid perp balance.`);
-    }
-  }
-  if (hasBorrow && draft.margin.isZero() && !ctx.coreActive) {
-    warnings.push(
-      "Nothing is bridged to Hyperliquid, so trading stays disabled until you bridge funds (first bridge costs a 1 USDC activation fee).",
-    );
+
+  if (hasBorrow && draft.margin.gt(0) && !core.error && core.lands !== "spot") {
+    warnings.push(`${core.net.toFixed()} USDC goes straight to your Hyperliquid perp balance.`);
   }
 
   // After the transaction: margin that reached Core (net of any fee) counts towards collateral.

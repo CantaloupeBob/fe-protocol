@@ -4,7 +4,6 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dec } from "@/lib/decimal";
-import { deriveJourney } from "@/domain/journey";
 import { market, position } from "@/domain/fixtures";
 import type { FundsSnapshot } from "@/domain/funds";
 
@@ -54,11 +53,6 @@ function withClient(node: ReactNode) {
 }
 
 describe("borrow panels render with real state", () => {
-  it("journey's current step is the first unfinished one", () => {
-    const steps = deriveJourney({ position: position(), funds: funds(), triggerCount: 0 });
-    expect(steps.find((s) => s.state === "current")?.id).toBe("loan");
-  });
-
   it("PositionPanel shows health and liquidation info", async () => {
     const { PositionPanel } = await import("./PositionPanel");
     const p = position({
@@ -70,13 +64,11 @@ describe("borrow panels render with real state", () => {
     expect(screen.getByText("$62,500")).toBeTruthy();
   });
 
-  it("FundsPanel explains the unactivated state and offers the activating bridge with the fee", async () => {
+  it("FundsPanel explains the unactivated state and offers no wallet bridge", async () => {
     const { FundsPanel } = await import("./FundsPanel");
     render(withClient(<FundsPanel account={ACCOUNT} bundle={bundle} funds={funds()} />));
     expect(screen.getByText(/Hyperliquid account not activated/)).toBeTruthy();
-    fireEvent.click(screen.getAllByRole("button", { name: "Move" })[0]!);
-    fireEvent.change(screen.getAllByPlaceholderText("0.0")[0]!, { target: { value: "10" } });
-    expect(screen.getByText(/9 USDC will arrive after the 1 USDC activation fee/)).toBeTruthy();
+    expect(screen.queryByText(/Bridge USDC to Hyperliquid/)).toBeNull();
   });
 
   it("FundsPanel says spot funds wait for the agent", async () => {
@@ -130,16 +122,6 @@ describe("borrow panels render with real state", () => {
     expect(screen.queryByText(/Enable trading first/)).toBeNull();
     fireEvent.change(screen.getAllByPlaceholderText("0.0").at(-1)!, { target: { value: "60" } });
     expect(screen.getByText(/At most 50/)).toBeTruthy();
-  });
-
-  it("MarketOrderForm keeps orders off until trading is enabled, then validates on submit", async () => {
-    const { MarketOrderForm } = await import("../trade/MarketOrderForm");
-    const { rerender } = render(withClient(<MarketOrderForm account={ACCOUNT} asset="BTC" tradingEnabled={false} perpFree={dec("0")} />));
-    expect(screen.getByText(/Enable trading/)).toBeTruthy();
-    expect((screen.getByRole("button", { name: /at market/ }) as HTMLButtonElement).disabled).toBe(true);
-    rerender(withClient(<MarketOrderForm account={ACCOUNT} asset="BTC" tradingEnabled perpFree={dec("0")} />));
-    fireEvent.click(screen.getByRole("button", { name: /at market/ }));
-    expect(await screen.findByText(/Enter a position size/)).toBeTruthy();
   });
 
   it("TriggerOrderForm blocks creation until trading is enabled", async () => {

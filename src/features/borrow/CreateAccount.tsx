@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useSelector } from "@xstate/react";
 import { useAccount } from "wagmi";
 import { TxFlowView } from "@/components/TxFlowView";
@@ -31,6 +32,13 @@ function CreateAccountFlow({
     keepAlive: (snap) => !snap.matches("idle"),
   });
   const snap = useSelector(actor, (s) => s);
+  const created = snap.matches("done");
+  // The new Account shows up in the list; the page then renders in its place.
+  useEffect(() => {
+    if (!created) return;
+    actor.send({ type: "RESET" });
+    void qc.invalidateQueries({ queryKey: qk.ownerAccounts(owner) });
+  }, [created, actor, qc, owner]);
   const txActor = snap.children.createTx as TxFlowActor | undefined;
 
   return (
@@ -46,24 +54,9 @@ function CreateAccountFlow({
       {snap.matches("resolveFailed") && (
         <div>
           <Notice kind="error">
-            The transaction went through but we couldn't read the new address: {snap.context.error?.message}. Retrying
-            does not create another Account.
+            The transaction went through but we couldn't read the new address: {snap.context.error?.message}. Retrying automatically; this does not create another Account.
           </Notice>
-          <Button onClick={() => actor.send({ type: "RETRY" })}>Retry</Button>
         </div>
-      )}
-      {snap.matches("done") && snap.context.account && (
-        <Notice kind="ok">
-          Account {shortAddress(snap.context.account)} created.{" "}
-          <Button
-            onClick={() => {
-              actor.send({ type: "RESET" });
-              void qc.invalidateQueries({ queryKey: qk.ownerAccounts(owner) });
-            }}
-          >
-            Continue
-          </Button>
-        </Notice>
       )}
     </Card>
   );
@@ -87,7 +80,7 @@ export function AccountPicker({ owner, selected }: { owner: `0x${string}`; selec
           ))}
         </select>
       ) : (
-        <span className="font-mono text-ivory-dim border border-line px-2 py-1" title={selected}>
+        <span className="font-mono text-ivory" title={selected}>
           {shortAddress(selected)}
         </span>
       )}

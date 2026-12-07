@@ -129,8 +129,9 @@ export const signedRequestMachine = setup({
         onError: { target: "failed", actions: "recordError" },
       },
     },
-    rejected: { entry: "toastFailure", on: { RETRY: "fetchingNonce", CANCEL: "cancelled" } },
-    failed: { entry: "toastFailure", on: { RETRY: "fetchingNonce", CANCEL: "cancelled" } },
+    rejected: { always: "cancelled" },
+    failed: { entry: "toastFailure", always: "aborted" },
+    aborted: { type: "final", entry: assign({ outcome: () => ({ status: "cancelled" }) as SignedRequestOutput }) },
     success: { type: "final", entry: "toastSuccess" },
     cancelled: {
       type: "final",

@@ -343,10 +343,6 @@
     .page-title {
       font-size: 1.5rem;
     }
-    .stepper {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      row-gap: 0.9rem;
-    }
     .tabs {
       gap: 1.25rem;
       overflow-x: auto;
@@ -645,33 +641,6 @@
     text-align: center;
     font-size: 0.85rem;
     color: var(--color-slate-soft);
-  }
-
-  /* journey */
-  .stepper {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 0.5rem;
-  }
-  .step {
-    padding-top: 0.6rem;
-    border-top: 2px solid var(--color-line);
-    font-size: 0.72rem;
-    color: var(--color-slate-soft);
-  }
-  .step[data-state="done"] {
-    border-top-color: var(--color-ivory-dim);
-    color: var(--color-fog);
-  }
-  .step[data-state="current"] {
-    border-top-color: var(--color-lime);
-    color: var(--color-ivory);
-  }
-  .step-num {
-    display: block;
-    margin-bottom: 0.15rem;
-    font-size: 0.6rem;
-    letter-spacing: 0.16em;
   }
 
   .dot {

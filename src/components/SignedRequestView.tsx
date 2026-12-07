@@ -3,7 +3,7 @@ import {
   describeSignedRequest,
   type SignedRequestActor,
 } from "@/machines/signedRequest.machine";
-import { Button, Notice } from "./ui";
+import { Notice } from "./ui";
 
 /** Renders an in-flight signed API request, with API-aware wording for the errors users can actually act on. */
 export function SignedRequestView({ actor, label }: { actor: SignedRequestActor; label: string }) {
@@ -20,12 +20,6 @@ export function SignedRequestView({ actor, label }: { actor: SignedRequestActor;
         <Notice kind={err.kind === "user_rejected" ? "warn" : "error"}>
           {friendlyApiError(err.status, err.code, err.message)}
         </Notice>
-      )}
-      {(snap.matches("failed") || snap.matches("rejected")) && (
-        <div className="flex gap-2">
-          <Button onClick={() => actor.send({ type: "RETRY" })}>Try again</Button>
-          <Button onClick={() => actor.send({ type: "CANCEL" })}>Cancel</Button>
-        </div>
       )}
     </div>
   );

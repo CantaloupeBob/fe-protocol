@@ -39,7 +39,7 @@ export function PositionPanel({ position, market, hl, perpFree }: Props) {
         <Stat hero label="Health factor" value={hf ? fmt(hf, 2) : "∞"} hint={risk} tone={tone} />
         <Stat hero label="Total collateral" value={fmtUsd(position.totalCollateralUsd)} hint="WBTC + Hyperliquid" />
         <Stat hero label="Debt" value={fmtUsd(position.debtUsd)} hint={`${fmtApr(market.borrowApy)} APY`} />
-        <Stat label="Can borrow" value={fmt(position.borrowHeadroom, 2)} hint="USDC" />
+        <Stat hero label="Can borrow" value={fmt(position.borrowHeadroom, 2)} hint="USDC" />
       </Metrics>
 
       <div className="mt-8">
@@ -74,11 +74,6 @@ export function PositionPanel({ position, market, hl, perpFree }: Props) {
       </div>
 
       {hl && <PerpSummary position={position} hl={hl} perpFree={perpFree ?? ZERO} />}
-
-      <p className="mt-5 text-xs text-slate-soft">
-        Your Hyperliquid balance counts as collateral, so trading losses can trigger liquidation as well as a falling
-        BTC price.
-      </p>
     </Card>
   );
 }

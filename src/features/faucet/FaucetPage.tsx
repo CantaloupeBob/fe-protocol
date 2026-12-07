@@ -86,8 +86,7 @@ function Faucet({ address }: { address: `0x${string}` }) {
       )}
 
       <p className="mt-6 text-xs text-slate-soft">
-        WBTC is a mock BTC token used as collateral on testnet. Only the protocol admin can mint it, so this asks the API
-        to mint some to your wallet. There's no limit on how often you can request it.
+        WBTC is a mock BTC token used as collateral on testnet.
       </p>
     </Card>
   );

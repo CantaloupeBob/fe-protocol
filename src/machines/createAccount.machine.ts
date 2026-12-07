@@ -90,7 +90,7 @@ export const createAccountMachine = setup({
         onError: { target: "resolveFailed", actions: assign({ error: ({ event }) => toFlowError(event.error) }) },
       },
     },
-    resolveFailed: { on: { RETRY: "resolving" } },
+    resolveFailed: { after: { 3000: "resolving" } },
     done: { on: { RESET: "idle" } },
   },
 });

@@ -4,6 +4,8 @@ import type { Address } from "viem";
 import { creditorAbi, erc20Abi } from "@/abi";
 import { Token } from "@/components/Token";
 import { TxFlowView } from "@/components/TxFlowView";
+import { toast } from "@/store/toast";
+import { refreshUntilCoreChanges } from "@/lib/queryClient";
 import { AmountInput, Button, Card, Delta, List, Notice, Overview, Row, Segmented, healthTone, tokenValue } from "@/components/ui";
 import { BTC_DECIMALS, USDC_DECIMALS } from "@/config/constants";
 import {
@@ -83,8 +85,23 @@ function BorrowForm({ user, account, bundle }: Props) {
   const start = () =>
     startRun({
       label: "Deposit & borrow",
-      onSuccess: () => {
+      // With margin, the transaction confirming isn't the end: the toast stays pending until the funds reach Core.
+      deferSuccess: draft.margin.gt(0)
+        ? { message: "Confirmed. Waiting for the margin to arrive on Hyperliquid…" }
+        : undefined,
+      onSuccess: (_hashes, toastId) => {
         void refresh();
+        if (draft.margin.gt(0)) {
+          const core = raw.core ? raw.core.spotUsdc + raw.core.perpEquityUsdc : null;
+          void refreshUntilCoreChanges(account, core).then((landed) =>
+            toast.success(toastId, {
+              title: "Deposit & borrow succeeded",
+              message: landed
+                ? "Margin arrived on Hyperliquid."
+                : "The loan is confirmed. The margin hasn't shown up on Hyperliquid yet; it is still on its way.",
+            }),
+          );
+        }
         setCol("");
         setBorrow("");
         setMargin("");

@@ -1,6 +1,5 @@
 import { Link, type LinkGetProps } from "@gatsbyjs/reach-router";
 import type { ReactNode } from "react";
-import { env } from "@/config/env";
 import { ConnectButton } from "./ConnectButton";
 
 const TABS = [
@@ -29,13 +28,10 @@ export function Layout({ children }: { children: ReactNode }) {
             ))}
           </nav>
         </div>
-        <div className="flex items-center gap-5">
+        <div className="flex items-center gap-4">
           <Link to="/faucet" getProps={tabProps}>
             Faucet
           </Link>
-          <span className="text-[0.65rem] uppercase tracking-[0.2em] text-fog border border-line px-2 py-0.5">
-            {env.network}
-          </span>
           <ConnectButton />
         </div>
       </header>

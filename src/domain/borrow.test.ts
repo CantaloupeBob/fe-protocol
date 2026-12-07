@@ -22,13 +22,13 @@ describe("checkBorrow", () => {
     expect(over.canSubmit).toBe(false);
   });
 
-  it("applies the activation fee to a first margin bridge and warns that it lands in spot", () => {
+  it("applies the activation fee to a first margin bridge", () => {
     const r = checkBorrow({ depositCol: dec("0.1"), borrow: dec("1000"), margin: dec("500") }, ctx());
     expect(r.core.fee.toFixed()).toBe("1");
     expect(r.core.net.toFixed()).toBe("499");
     expect(r.core.lands).toBe("spot");
     expect(r.walletReceives.toFixed()).toBe("500");
-    expect(r.warnings.join(" ")).toMatch(/activation fee/);
+    expect(r.warnings).toEqual([]);
   });
 
   it("blocks a first margin bridge that the fee would swallow", () => {
