@@ -75,6 +75,12 @@ describe("moveOptions", () => {
     expect(byKind(s).spotToEvm?.max.toFixed()).toBe("2000");
   });
 
+  it("keeps 0.2 USDC in Core spot when bridging back", () => {
+    const s = snap({ agent: "approved", coreSpot: dec("100") });
+    expect(byKind(s).spotToEvm?.max.toFixed()).toBe("99.8");
+    expect(byKind(snap({ agent: "approved", coreSpot: dec("0.2") })).spotToEvm?.enabled).toBe(false);
+  });
+
   it("blocks withdrawing Account USDC during liquidation", () => {
     expect(byKind(snap({ accountEvmUsdc: dec("5"), inLiquidation: true })).evmToWallet?.enabled).toBe(false);
     expect(byKind(snap({ accountEvmUsdc: dec("5") })).evmToWallet?.enabled).toBe(true);

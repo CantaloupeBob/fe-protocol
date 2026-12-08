@@ -5,6 +5,9 @@ import type { HlState } from "@/services/hl/info";
 import type { MarketView } from "./market";
 import type { PositionView } from "./position";
 
+/** Left in Core spot whenever spot is bridged back to the Account. */
+export const CORE_SPOT_RESERVE_USDC = dec("0.2");
+
 /** Smaller than this is rounding noise, not a balance worth acting on. */
 export const DUST = dec("0.01");
 
@@ -208,7 +211,8 @@ export function moveOptions(s: FundsSnapshot): MoveOption[] {
   const ltvCap = s.debtUsd.gt(0) && s.ltv.gt(0)
     ? max(s.totalCollateralUsd.minus(s.debtUsd.div(s.ltv)), ZERO).div(s.usdcPrice)
     : null;
-  const spotMax = ltvCap ? min(s.coreSpot, ltvCap) : s.coreSpot;
+  const bridgeable = max(s.coreSpot.minus(CORE_SPOT_RESERVE_USDC), ZERO);
+  const spotMax = ltvCap ? min(bridgeable, ltvCap) : bridgeable;
   out.push({
     kind: "spotToEvm",
     label: "Bridge spot back to the Account (EVM)",
@@ -220,10 +224,11 @@ export function moveOptions(s: FundsSnapshot): MoveOption[] {
       ? NEEDS_AGENT
       : spotMax.gt(0)
       ? undefined
-      : ltvCap && s.coreSpot.gt(0)
+      : ltvCap && bridgeable.gt(0)
         ? "Your loan needs this as collateral. Repay some debt first."
-        : "Nothing in Hyperliquid spot.",
+        : "Nothing in Hyperliquid spot beyond the amount kept in reserve.",
     notes: [
+      `${CORE_SPOT_RESERVE_USDC.toFixed()} USDC always stays in your Hyperliquid spot balance.`,
       "Lands asynchronously (about a minute). Then withdraw it to your wallet.",
       ...(ltvCap ? [`With a loan open, the amount is capped so you stay within max LTV.`] : []),
     ],
