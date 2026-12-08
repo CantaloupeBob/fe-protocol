@@ -20,13 +20,13 @@ export function Toaster() {
   const dismiss = useToastStore((s) => s.dismiss);
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex w-80 flex-col gap-2" aria-live="polite">
+    <div className="pointer-events-none fixed right-4 top-24 z-50 flex max-h-[calc(100vh-7rem)] w-80 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto" aria-live="polite">
       {toasts.map((t) => (
         <div
           key={t.id}
           role={t.kind === "error" ? "alert" : "status"}
           data-kind={t.kind}
-          className="border border-line-strong bg-ink-2/95 backdrop-blur p-4 text-sm shadow-lg shadow-black/30"
+          className="pointer-events-auto border border-line-strong bg-ink-2/95 backdrop-blur p-4 text-sm shadow-lg shadow-black/30"
         >
           <div className="flex items-start justify-between gap-2">
             <p className="flex items-center gap-2">
